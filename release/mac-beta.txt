@@ -1,0 +1,19 @@
+IA Player for Mac · Beta 1
+Apple Silicon · macOS 15 or later
+
+This beta is signed ad hoc. It has no Developer ID signature and Apple has
+not notarized it. macOS may block it on first launch. Only proceed if you
+trust the download. Keep Gatekeeper enabled and follow Apple’s guidance
+for reviewing an individual app at https://support.apple.com/en-us/102445
+
+1. Quit any earlier copy of IA Player, including the menu bar app.
+2. Drag IA Player onto Applications. Eject the IA Player Beta disk.
+3. Open IA Player from Applications. Drop an .ia file into the window.
+4. Review the requested permissions before playing the artifact.
+
+Get examples at https://iafiles.com/
+Updates are manual. To uninstall, quit IA Player and move it to Trash.
+Saved artifact data is separate. Clear it in Access before uninstalling
+if you want to remove it too.
+
+Report issues at https://github.com/arzuhuseyn/interactive-artifacts/issues

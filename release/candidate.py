@@ -1,4 +1,5 @@
 """Create and mount-test a local Mac image. Never signs for distribution or publishes."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -42,7 +43,24 @@ def digest(path):
     with path.open('rb') as f:
         return hashlib.file_digest(f,'sha256').hexdigest()
 
+def check_beta_binaries(app):
+    # Swift may ignore the environment target. Check the linked binaries too.
+    for path in app.rglob('*'):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open('rb') as f:
+            if f.read(4) not in (bytes.fromhex('cffaedfe'), bytes.fromhex('cafebabe'), bytes.fromhex('cafebabf')):
+                continue
+        sp.run(['lipo',path,'-verify_arch','arm64'],check=True)
+        output=sp.check_output(['xcrun','vtool','-arch','arm64','-show-build',path],text=True)
+        versions=[tuple(map(int,line.split()[-1].split('.'))) for line in output.splitlines()
+                  if line.strip().startswith('minos ')]
+        require(versions and max(versions)<=(15,0,0),'Check deployment target for '+str(path))
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--beta', action='store_true', help='Prepare the manual, unnotarized Mac beta')
+    beta = parser.parse_args().beta
     out.mkdir(parents=True,exist_ok=True)
     metadata=check(source)
     for binary in [source/'Contents/Helpers/IAReader',source/'Contents/Helpers/IARuntime',
@@ -51,21 +69,31 @@ def main():
                    source/'Contents/XPCServices/local.ia.player.launcher.xpc/Contents/Helpers/IA Playback.app/Contents/Helpers/iactl']:
         require((str(Path.home())+'/').encode() not in binary.read_bytes(), 'Local user path in '+binary.name)
     name='IA-Player-{version}-{build}-macOS-{arch}-local'.format(**metadata)
+    volume='IA Player Preview'
+    if beta:
+        info=plistlib.loads((source/'Contents/Info.plist').read_bytes())
+        require(info.get('LSMinimumSystemVersion')=='15.0' and metadata['arch']=='arm64','Run make beta-dmg on Apple Silicon')
+        check_beta_binaries(source)
+        name='IA-Player-{version}-beta.1-macOS-{arch}'.format(**metadata)
+        volume='IA Player Beta'
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         work=Path(tmp)
         stage=work/'stage'
         stage.mkdir()
         sp.run(['ditto',source,stage/source.name],check=True)
         (stage/'Applications').symlink_to('/Applications')
-        (stage/'Read Me.txt').write_text(
+        readme = (
             'IA Player · Local developer preview\n\nThis build is locally signed and has not been notarized.\n'
             'For internal testing only. Do not redistribute.\n\n'
             'To install, drag IA Player to Applications. Eject this disk before opening the app.\n'
             'If macOS blocks launch, use the development build instructions. Keep Gatekeeper enabled.\n'
             'Quit the app before replacing it. To remove it, move the installed copy to Trash.\n'
             'Saved artifact data is separate. Use Access > Clear saved data before removal if needed.\n')
+        if beta:
+            readme = (root/'release/mac-beta.txt').read_text()
+        (stage/'Read Me.txt').write_text(readme)
         image=work/(name+'.dmg')
-        sp.run(['hdiutil','create','-srcfolder',stage,'-volname','IA Player Preview','-fs','HFS+','-format','UDZO',image],check=True)
+        sp.run(['hdiutil','create','-srcfolder',stage,'-volname',volume,'-fs','HFS+','-format','UDZO',image],check=True)
         sp.run(['hdiutil','verify',image],check=True)
         mount=work/'mounted'
         mount.mkdir()
@@ -84,6 +112,8 @@ def main():
             sp.run(['hdiutil','detach',mount],check=True)
         target=out/image.name
         metadata.update(sha256=digest(image),file=image.name,channel='local',publishable=False)
+        if beta:
+            metadata.update(channel='beta.1',signing='ad-hoc',notarized=False,minimumMacOS='15.0')
         image.replace(target)
         target.with_suffix('.dmg.sha256').write_text(metadata['sha256']+'  '+target.name+'\n')
         target.with_suffix('.json').write_text(json.dumps(metadata,indent=2)+'\n')

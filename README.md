@@ -35,6 +35,10 @@ Package HTML, CSS, JavaScript and media into a single portable <code>.ia</code> 
 
 ## Start here
 
+[Download IA Player 0.4.0 Beta 1 for Mac](https://iafiles.com/#install) · Apple Silicon, macOS 15+. This ad hoc signed beta is unnotarized. macOS may block first launch.
+
+### Build from source
+
 Use a Mac with Xcode selected, Rust and Cargo, Make, Python 3, Node 22.12+ and npm. Quit any previous copy before installing. The first build downloads the locked dependencies and Electron runtime. The installer backs up the previous local build under .build.
 
 ```sh

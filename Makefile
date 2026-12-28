@@ -89,6 +89,9 @@ player: chromium-engine
 	$(SWIFTC) -parse-as-library macos/video/*.swift -o "$(VIDEO)/Contents/MacOS/IAVideo"
 	codesign --force --options runtime --sign - --entitlements macos/video/Video.entitlements "$(VIDEO)"
 	cp $(PLAYER_INFO) "$(APP)/Contents/Info.plist"
+ifdef MACOSX_DEPLOYMENT_TARGET
+	plutil -replace LSMinimumSystemVersion -string "$(MACOSX_DEPLOYMENT_TARGET)" "$(APP)/Contents/Info.plist"
+endif
 	mkdir -p "$(APP)/Contents/Resources"
 	cp LICENSE THIRD_PARTY_NOTICES.md runtime/QuickJS-LICENSE runtime/rquickjs-LICENSE macos/Player.icns "$(APP)/Contents/Resources/"
 	python3 -B tools/notices.py "$(APP)/Contents/Resources/RUST-NOTICES.txt"
@@ -105,6 +108,11 @@ preview: player
 
 DISP = macos/disposable
 SWIFTC = xcrun swiftc -module-cache-path .build/modules
+ifdef MACOSX_DEPLOYMENT_TARGET
+SWIFTC += -target "$$(uname -m)-apple-macosx$(MACOSX_DEPLOYMENT_TARGET)"
+else
+THUMB_TARGET = -target "$$(uname -m)-apple-macosx$$(sw_vers -productVersion | cut -d. -f1).0"
+endif
 PROBE = .build/IAWorkerTest.app
 .PHONY: worker-scripts worker-test-app test-worker
 worker-scripts: setup
@@ -213,6 +221,14 @@ test-site: site cli
 	node tools/test_web_reader.cjs
 	$(PY) tools/test_web_projects.py
 
+.PHONY: beta-app beta-dmg
+beta-app:
+	test "$$(uname -m)" = arm64
+	MACOSX_DEPLOYMENT_TARGET=15.0 $(MAKE) RUST_PROFILE=release finder-app
+
+beta-dmg: beta-app
+	python3 release/candidate.py --beta
+
 candidate:
 	$(MAKE) RUST_PROFILE=release finder-app
 	python3 release/candidate.py
@@ -225,7 +241,7 @@ finder-thumbnail: cli
 	mkdir -p "$(THUMB)/Contents/MacOS"
 	cp macos/thumbnail/Info.plist "$(THUMB)/Contents/"
 	cp macos/Artifact.icns "$(FINDER)/Contents/Resources/"
-	$(SWIFTC) -target "$$(uname -m)-apple-macosx$$(sw_vers -productVersion | cut -d. -f1).0" -D THUMBNAIL -import-objc-header macos/thumbnail/Bridge.h -application-extension -parse-as-library -Xlinker -e -Xlinker _NSExtensionMain $(THUMB_SRC) macos/thumbnail/Provider.swift target/$(RUST_PROFILE)/libia_preview.a -o "$(THUMB)/Contents/MacOS/IAThumbnail"
+	$(SWIFTC) $(THUMB_TARGET) -D THUMBNAIL -import-objc-header macos/thumbnail/Bridge.h -application-extension -parse-as-library -Xlinker -e -Xlinker _NSExtensionMain $(THUMB_SRC) macos/thumbnail/Provider.swift target/$(RUST_PROFILE)/libia_preview.a -o "$(THUMB)/Contents/MacOS/IAThumbnail"
 	codesign --force --options runtime --sign - --entitlements macos/thumbnail/Thumbnail.entitlements "$(THUMB)"
 	codesign --force --options runtime --sign - --entitlements $(DISP)/Player.entitlements "$(FINDER)"
 	codesign --verify --deep --strict "$(FINDER)"

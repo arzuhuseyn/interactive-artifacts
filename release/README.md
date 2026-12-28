@@ -55,7 +55,11 @@ node release/test.mjs .build/releases/IA-Player-macOS-*-local.zip
 
 The candidate target builds optimized Rust helpers and a Finder app. It checks matching versions, signatures, expected local sandbox entitlements and notices. It creates a read-only compressed DMG, verifies the image, mounts it privately and verifies two copies in a temporary directory. The Applications link is for drag installation. The script never writes to Applications. Metadata explicitly marks the result as local and ineligible for publication. The staged launch test creates fresh foreground instances and closes only its own instances.
 
-### Public distribution gates
+### Manual Mac beta
+
+Run `make beta-dmg` on Apple Silicon with the build prerequisites above. This targets macOS 15+, packages the ad hoc signed Finder build with [installation instructions](mac-beta.txt), and repeats the mount and copy checks. The DMG and its SHA-256 file in `.build/releases` are for a manually reviewed GitHub prerelease only. Keep automatic publication and updates disabled. Disclose the missing Developer ID signature and notarization beside the download. Verify the public download against the local digest. Never publish the local rehearsal image.
+
+### Production distribution gates
 
 - Confirm ownership of the chosen domain, publisher account and release identifiers. Coordinate changes to the Player, XPC service names, app groups, UTType, extension, install checks, updater, tests and signing checks. Plan migration of saved state before changing the app identity.
 - Obtain the Developer ID Application certificate and correct profiles. Review entitlements and third-party notices, sign nested executables and bundles inside out, verify hardened runtime and trusted timestamps, then request approval for notarization. Never distribute the local image or reuse the test feed keys.
