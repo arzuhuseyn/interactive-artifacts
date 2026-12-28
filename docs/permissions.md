@@ -1,6 +1,6 @@
 # Player permissions
 
-The review controls [browser persistence](state.md). Native requests always start without grants. Browser requests for external resources and device access remain blocked. An artifact can ask the native Player to perform a single action. Review the full destination or text and deny anything unexpected. A URL may contain information the artifact wants to send. Once you share data, the artifact can use it in the current session and include it in later requests.
+The review controls [browser persistence](state.md). Only individual external videos can have saved grants. Browser requests for external resources and device access remain blocked. An artifact can ask the native Player to perform a single action. Review the full destination or text and deny anything unexpected. A URL may contain information the artifact wants to send. Once you share data, the artifact can use it in the current session and include it in later requests.
 
 Move the pointer to the top edge during playback. Use the **Access** shield to unblock operations or clear the browser profile and the exact file’s native note. **Deny** rejects one request. **Block for session** rejects further requests of that kind until unblocked or playback ends. **Allow once** runs only the displayed operation. Camera and microphone may also need macOS approval. Closing the document cancels pending requests. Completed actions cannot be undone by closing.
 
@@ -31,6 +31,23 @@ document.querySelector('#restore').onclick = async () => {
 One request at a time, up to 12 requests per minute per playback. Arguments are limited to 8 KiB UTF-8. Text file, clipboard and HTTPS reads are limited to 32 KiB. Media transfers have a 44,000-byte encoded-file limit. Failures reject the promise. Handle returned strings as untrusted text. Saved text lives in local Player preferences under the package digest. Identical copies share this state, edits make a new version. Avoid secrets. Browser storage uses a separate partition controlled at review. Private playback denies both native note operations.
 
 HTTPS supports a lowercase domain name with a public IPv4 address, default port and an ASCII URL of up to 1024 characters. The helper pins a checked address for the connection and uses the hostname for TLS. It sends a single HTTP/1.0 GET, without cookies, credentials, redirects or custom headers. Only status 200 and uncompressed UTF-8 text without transfer coding are supported. Some servers will be incompatible. The broker and local signing setup have not had an independent audit.
+
+## External video
+
+Add a static player iframe to a packaged HTML page. Replace the sample IDs with the IDs of videos you can embed. You can also use a button for a compact layout.
+
+```html
+<iframe title="Watch the lesson" src="https://www.youtube.com/embed/VIDEO_ID_11"></iframe>
+<button type="button" data-ia-video="https://player.vimeo.com/video/123456789">Watch lesson</button>
+```
+
+The macOS Player and Web Player replace these controls at page load with local buttons. An actual click requests permission. The Player shows the exact destination. **Allow once** opens a separate video panel on macOS or a dialog in the Web Player. The provider may require another click to start playback. **Block for session** stops all further video requests until you stop playback. On macOS you can also unblock them in Access.
+
+**Always allow this video for this file** saves the exact URL against the file's SHA-256 digest. The next click on that video can connect without another prompt. Edits and different videos need their own approval. Choose **Forget video permissions** in the Mac Access menu or above the Web Player canvas to remove saved approvals for the file. Close an open video to stop that stream. Private playback on Mac ignores saved grants. Browser grants use the host site's local storage and survive Stop when available. They are separate from temporary artifact storage.
+
+Accepted sources are HTTPS URLs on www.youtube.com or www.youtube-nocookie.com with /embed/ and an 11-character video ID, or player.vimeo.com with /video/ and a numeric ID of up to 12 digits. Omit query parameters and fragments. The Player uses youtube-nocookie.com or Vimeo's dnt=1 option. Providers can receive your IP, the video ID and browser or app information and can load resources from other services. An ID can itself identify you. Neither provider receives the artifact files through this feature.
+
+The artifact cannot script the external player or read its data. The Mac panel uses a temporary WebKit store. Browser privacy settings, provider restrictions or offline use can prevent playback. Include a transcript or packaged video as a fallback. The Windows preview supports packaged video only. Use local WebM or MP4 files for offline playback.
 
 ## Verification
 

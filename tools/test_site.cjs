@@ -31,3 +31,9 @@ assert.equal(nodes.output.value,60);
 nodes.button.onclick();
 assert.equal(nodes.output.value,40);
 console.log("PASS site controls, values, calculation and reset");
+const target=vm.runInNewContext(readFileSync('site/video.js','utf8')+';videoTarget');
+const src='https://www.youtube.com/embed/IA_test-001';
+assert.equal(target(src).url,'https://www.youtube-nocookie.com/embed/IA_test-001');
+assert.equal(target('https://player.vimeo.com/video/1').provider,'Vimeo');
+for(const invalid of [src+'?x=1',src+'#t',src+'\n',src.replace('https','http'),src.replace('.com','.com.evil'),src.replace('www.','login@www.'),'https://player.vimeo.com/video/../1','https://127.0.0.1/',null,{}])
+  assert.equal(target(invalid),null);

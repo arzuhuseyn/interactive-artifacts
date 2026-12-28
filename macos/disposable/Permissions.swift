@@ -11,6 +11,7 @@ struct AccessRequest: Identifiable {
         "clipboard.write":"Replace your clipboard with text",
         "camera.photo":"Take one low-resolution photo",
         "microphone.clip":"Record two seconds of audio",
+        "video.embed":"Load an external video",
         "network.get":"Send this HTTPS request and read the reply"
     ]
     let id, operation, value: String
@@ -28,7 +29,52 @@ struct AccessRequest: Identifiable {
 
 extension Playback {
     var stateKey: String { "ia.state." + digest }
-    func clearData() { UserDefaults.standard.removeObject(forKey:stateKey) }
+    var videoKey: String { "ia.videos." + digest }
+    func forgetVideos() {
+        videoGrants.removeAll()
+        UserDefaults.standard.removeObject(forKey:videoKey)
+    }
+    func clearData() {
+        forgetVideos()
+        UserDefaults.standard.removeObject(forKey:stateKey)
+    }
+    static func closeVideo(_ panel: NSRunningApplication?) {
+        guard let panel else { return }
+        // A sandboxed app cannot terminate another process directly. A late
+        // launch may still be installing its notification observer.
+        Task { @MainActor in
+            let name = Notification.Name("local.ia.video.stop." + String(panel.processIdentifier))
+            for _ in 0..<20 {
+                if panel.isTerminated { return }
+                DistributedNotificationCenter.default().postNotificationName(name,object:nil,userInfo:nil,deliverImmediately:true)
+                try? await Task.sleep(nanoseconds:150_000_000)
+            }
+        }
+    }
+    func showVideo(_ item: AccessRequest, remember: Bool) {
+        guard request?.id == item.id, !processing, item.operation == "video.embed",
+              let target = VideoTarget(item.value) else { return }
+        processing = true
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        let input = URL(string:"ia-player-video://panel/" + target.url)!
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/IA Video.app")
+        LSRegisterURL(helper as CFURL,true)
+        NSWorkspace.shared.open([input],withApplicationAt:helper,configuration:config) { [weak self] app,_ in
+            Task { @MainActor in
+                guard let self, self.request?.id == item.id else { Self.closeVideo(app); return }
+                if let app {
+                    Self.closeVideo(self.videoPanel)
+                    self.videoPanel = app
+                    if remember && self.remembersData && self.videoGrants.count < 32 {
+                        self.videoGrants.insert(target.url)
+                        UserDefaults.standard.set(Array(self.videoGrants),forKey:self.videoKey)
+                    }
+                }
+                self.finishAccess(item,app == nil ? nil : "")
+            }
+        }
+    }
     func cancelAccess() {
         accessChannel?.invalidate()
         accessChannel = nil
@@ -43,7 +89,11 @@ extension Playback {
         guard request == nil, !digest.isEmpty, let item = AccessRequest(message) else { return }
         request = item
         if (!remembersData && item.operation.hasPrefix("storage.")) || blocked.contains(item.operation) ||
-            (item.operation == "network.get" && AccessURL.parse(item.value) == nil) { finishAccess(item,nil) }
+            (item.operation == "network.get" && AccessURL.parse(item.value) == nil) ||
+            (item.operation == "video.embed" && VideoTarget(item.value) == nil) { finishAccess(item,nil); return }
+        if item.operation == "video.embed", remembersData, videoGrants.contains(item.value) {
+            showVideo(item,remember:false)
+        }
     }
     func finishAccess(_ item: AccessRequest, _ result: String?) {
         guard request?.id == item.id else { return }
@@ -52,6 +102,7 @@ extension Playback {
     }
     func approve(_ item: AccessRequest) {
         guard request?.id == item.id, !processing else { return }
+        if item.operation == "video.embed" { showVideo(item,remember:false); return }
         processing = true
         let value = item.value
         var result: String?
@@ -135,6 +186,9 @@ struct AccessControls: View {
                     ForEach(playback.blocked.sorted(),id:\.self) { key in
                         Button("Unblock · " + (AccessRequest.labels[key] ?? key)) { playback.blocked.remove(key) }
                     }
+                    if !playback.videoGrants.isEmpty {
+                        Button("Forget video permissions") { playback.forgetVideos() }
+                    }
                     Divider()
                     Label(playback.remembersData ? "Remembering data on this Mac" : "Private session",
                           systemImage: playback.remembersData ? "internaldrive" : "eye.slash")
@@ -163,7 +217,14 @@ struct AccessControls: View {
                         ScrollView { Text(verbatim:item.value).font(.body.monospaced()).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }
                             .frame(height:110).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:10))
                     }
-                    Text("Only allow requests you trust. The artifact can use the result until you close it.")
+                    if item.operation == "video.embed", let target = VideoTarget(item.value) {
+                        Text(target.provider + " will receive your IP address, the video ID and app identity. Its player may contact other services. Closing the panel discards its temporary browser data.")
+                        if playback.remembersData && playback.videoGrants.count < 32 && !playback.processing {
+                            Button("Always allow this video for this file") { playback.showVideo(item,remember:true) }
+                        }
+                    } else {
+                        Text("Only allow requests you trust. The artifact can use the result until you close it.")
+                    }
                     HStack {
                         if playback.processing { ProgressView().controlSize(.small) }
                         else {

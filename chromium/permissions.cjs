@@ -1,7 +1,7 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const operations=new Set(['storage.read','storage.write','clipboard.read','clipboard.write',
-  'file.open','file.save','network.get','camera.photo','microphone.clip']);
+  'file.open','file.save','video.embed','network.get','camera.photo','microphone.clip']);
 module.exports=function bind(view,valid,send){
   let pending, requests=[];
   function finish(ok=false,value=''){

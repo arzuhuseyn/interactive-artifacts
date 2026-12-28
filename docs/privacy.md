@@ -4,4 +4,6 @@ The static site has no analytics, sign-in or upload endpoint. Opening the site o
 
 The macOS Player can store progress on this Mac with your approval. Turn off remembering for a private session. Use Access → Clear saved data to reset a document. Shared copies and some signed revisions may share storage. Approving a native action can disclose information to the artifact or an HTTPS destination. Check the entire request before granting access.
 
+An approved [external video](permissions.md) connects to YouTube or Vimeo and their service providers. The provider may receive your IP address and use browser cookies. Saved approvals are stored locally for the exact file and video. You can forget them during playback.
+
 For ordinary issues, include platform, version, profile and steps using a minimal non-sensitive example. Remove personal data and keys. For a suspected security issue use the repository’s private reporting channel when enabled or request a private contact before providing details. Do not post confidential files in public issues.

@@ -17,6 +17,8 @@ def verify(bundle):
         elif path.name == "local.ia.player.access.xpc":
             for key in ["network.client","device.camera","device.audio-input"]:
                 expected["com.apple.security."+key] = True
+        elif path.name == "IA Video.app":
+            expected["com.apple.security.network.client"] = True
         elif path == launcher:
             expected["com.apple.security.application-groups"] = ["local.ia.player.engine"]
         else:

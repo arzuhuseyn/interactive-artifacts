@@ -241,6 +241,30 @@ module.exports.qualification=async open=>{
   const {supervise,limits,exceeded}=require('./limits.cjs');
   const bytes=require('node:fs').readFileSync(path.join(process.resourcesPath,'counter.ia'));
   const load=()=>open('user-package',bytes);
+  const videos=require('node:fs').readFileSync(path.join(process.resourcesPath,'videos.ia'));
+  const requests=[];
+  const videoTest=await open('video-check',videos,(window,valid)=>{
+    const respond=require('./permissions.cjs')(window.webContents,valid,event=>{
+      requests.push([event.operation,event.value]);
+      respond({token:event.token,ok:false});
+    });
+  });
+  const videoPage=videoTest.window.webContents;
+  const point=await videoPage.executeJavaScript(`(()=>{
+    const buttons=document.querySelectorAll('button');
+    if(buttons.length!==2)throw Error('Missing local placeholders');
+    buttons[0].click();
+    const box=buttons[0].getBoundingClientRect();
+    return {x:Math.round(box.x+10),y:Math.round(box.y+8)};
+  })()`);
+  assert.equal(requests.length,0);
+  videoTest.window.show();
+  videoTest.window.focus();
+  for(const type of ['mouseDown','mouseUp'])videoPage.sendInputEvent({type,...point,button:'left',clickCount:1});
+  for(let i=0;i<50&&!requests.length;i++)await new Promise(r=>setTimeout(r,40));
+  assert.deepEqual(requests,[['video.embed','https://www.youtube-nocookie.com/embed/IA_test-001']]);
+  videoTest.window.destroy();
+  console.log('PASS isolated video placeholders, trusted clicks and denial');
   const calls=[];
   let answer;
   const first=await open('permission-check',bytes,(window,valid)=>{

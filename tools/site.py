@@ -98,12 +98,14 @@ def feature(out):
 def assemble(out):
     feature(out)
     for name in ('index.html','mark.png','print-run.ia','site.js','style.css','player.css','player.html','player.js',
-                 'verify.js','developers.css','developers.js'):
+                 'verify.js','video.js','video.html','stream.js','developers.css','developers.js'):
         shutil.copyfile(root/'site'/name,out/name)
     shutil.copyfile(root/'target/wasm32-unknown-unknown/release/ia_web_reader.wasm',out/'reader.wasm')
     if (str(Path.home())+'/').encode() in (out/'reader.wasm').read_bytes():
         raise ValueError('Rebuild WebAssembly with remapped source paths using make site')
-    script=(root/'site/frame.js').read_text()
+    video=(root/'site/video.js').read_text()+'\n'
+    (out/'player.js').write_text(video+(root/'site/player.js').read_text())
+    script=video+(root/'site/frame.js').read_text()
     if '</script' in script.lower():raise ValueError('Unsafe bootstrap')
     digest=base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     policy=(f"default-src 'none'; script-src 'sha256-{digest}' blob:; style-src blob:; "

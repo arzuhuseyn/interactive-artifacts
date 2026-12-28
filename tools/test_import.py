@@ -16,6 +16,8 @@ player = build / "IA Player.app"
 reader = Path("Contents/Helpers/IAReader")
 verify(app)
 verify(player)
+register = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+sp.run([register, "-f", app / "Contents/Helpers/IA Video.app"], check=True)
 if (app / reader).read_bytes() != (player / reader).read_bytes():
     raise SystemExit("Reader binaries differ")
 runtime = Path("Contents/Helpers/IARuntime")

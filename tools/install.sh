@@ -31,5 +31,6 @@ if [[ -n "${backup:-}" ]]; then
 fi
 touch "$target"
 "$register" -f "$target"
+"$register" -f "$target/Contents/Helpers/IA Video.app"
 /usr/bin/pluginkit -a "$target/Contents/PlugIns/IAThumbnail.appex"
 echo "Installed $target"

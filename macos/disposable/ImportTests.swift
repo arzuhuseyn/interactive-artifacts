@@ -381,6 +381,22 @@ struct ImportTests {
                 playback.clearData()
                 precondition(UserDefaults.standard.string(forKey:playback.stateKey) == nil)
                 let token = UUID().uuidString
+                playback.receiveAccess(["operation":"video.embed","value":"https://example.invalid/","token":token])
+                precondition(playback.request == nil)
+                let video = "https://www.youtube-nocookie.com/embed/IA_test-001"
+                playback.receiveAccess(["operation":"video.embed","value":video,"token":UUID().uuidString])
+                guard let consent = playback.request else { fatalError("Missing video consent") }
+                playback.showVideo(consent,remember:true)
+                for _ in 0..<100 where playback.request != nil { try await Task.sleep(nanoseconds:50_000_000) }
+                try await Task.sleep(nanoseconds:800_000_000)
+                guard let panel = playback.videoPanel, !panel.isTerminated else { fatalError("Missing video panel") }
+                precondition(playback.videoGrants.contains(video))
+                playback.forgetVideos()
+                precondition(playback.videoGrants.isEmpty)
+                Playback.closeVideo(panel)
+                for _ in 0..<40 where !panel.isTerminated { try await Task.sleep(nanoseconds:50_000_000) }
+                precondition(panel.isTerminated)
+                print("PASS simulated video consent, panel launch and revocation")
                 playback.receiveAccess(["operation":"network.get","value":"https://127.0.0.1/","token":token])
                 precondition(playback.request == nil)
                 playback.receiveAccess(["operation":"network.get","value":"https://example.invalid/","token":token])

@@ -114,11 +114,52 @@ async function run(){
       assert((await page.title()).startsWith(await page.locator('#title').innerText()));
       assert.equal(page.frames().length,1);
     }
+    assert(requests.every(([,url])=>!url.startsWith('https:')));
+    const providers=[];
+    await page.route('https://**',async route=>{
+      providers.push(route.request().url());
+      await route.fulfill({contentType:'text/html',body:'<p>Simulated provider</p>'});
+    });
+    const videos=async()=>{
+      await page.locator('#file').setInputFiles('fixtures/videos.ia');
+      await page.locator('#play').click();
+      const f=page.frameLocator('#surface iframe');
+      await f.getByText('Watch on YouTube').waitFor();
+      assert.equal(await f.locator('iframe').count(),0);
+      return f;
+    };
+    let content=await videos();
+    await content.getByText('Watch on YouTube').click();
+    await page.locator('#blockVideo').click();
+    await content.getByText('Watch on Vimeo').click();
+    assert.equal(await page.locator('#video').isVisible(),false);
+    assert.deepEqual(providers,[]);
+    await page.locator('#stop').click();
+    content=await videos();
+    for(const action of ['allowVideo','rememberVideo','remembered']){
+      await content.getByText('Watch on YouTube').click();
+      if(action!=='remembered')await page.locator('#'+action).click();
+      await page.frameLocator('#stream iframe').frameLocator('iframe').getByText('Simulated provider').waitFor();
+      assert.equal(providers.at(-1),'https://www.youtube-nocookie.com/embed/IA_test-001');
+      await page.keyboard.press('Escape');
+      await page.locator('#stream iframe').waitFor({state:'detached'});
+    }
+    await page.locator('#forgetVideo').click();
+    await content.getByText('Watch on YouTube').click();
+    await page.locator('#closeVideo').click();
+    await content.getByText('Watch on Vimeo').click();
+    await page.locator('#allowVideo').click();
+    await page.frameLocator('#stream iframe').frameLocator('iframe').getByText('Simulated provider').waitFor();
+    assert.equal(providers.length,4);
+    assert.equal(providers.at(-1),'https://player.vimeo.com/video/123456789012?dnt=1');
+    await page.locator('#closeVideo').click();
+    await page.locator('#stop').click();
+    console.log('PASS simulated video consent, block, remember, revoke and teardown');
     await page.goto(base+'/player.html?example=daybook');
     await page.locator('#play').click();
     assert.doesNotMatch(await page.frameLocator('iframe').locator('.memo p').first().textContent(),/Browser only/);
     assert.deepEqual(errors,[]);
-    assert(requests.every(([method,url])=>method==='GET'&&(url.startsWith(base+'/')||url.startsWith('blob:')||url.startsWith('data:'))));
+    assert(requests.every(([method,url])=>method==='GET'&&(url.startsWith(base+'/')||url.startsWith('blob:')||url.startsWith('data:')||providers.includes(url))));
     console.log('PASS browser layout, review, isolation and reset');
   }finally{await browser.close()}
 }

@@ -58,6 +58,7 @@ PLAYER_INFO = macos/Info.plist
 
 LAUNCHER = $(APP)/Contents/XPCServices/local.ia.player.launcher.xpc
 ACCESS = $(APP)/Contents/XPCServices/local.ia.player.access.xpc
+VIDEO = $(APP)/Contents/Helpers/IA Video.app
 player: chromium-engine
 	mkdir -p .build
 	@if test -d "$(APP)/Contents/Resources/Examples"; then mv "$(APP)" "$$(mktemp -d .build/legacy.XXXXXX)/player.bundle"; fi
@@ -73,11 +74,15 @@ player: chromium-engine
 	cp macos/access/Info.plist "$(ACCESS)/Contents/"
 	$(SWIFTC) -parse-as-library macos/access/*.swift -o "$(ACCESS)/Contents/MacOS/IAAccess"
 	codesign --force --options runtime --sign - --entitlements macos/access/Access.entitlements "$(ACCESS)"
+	mkdir -p "$(VIDEO)/Contents/MacOS"
+	cp macos/video/Info.plist "$(VIDEO)/Contents/"
+	$(SWIFTC) -parse-as-library macos/video/*.swift -o "$(VIDEO)/Contents/MacOS/IAVideo"
+	codesign --force --options runtime --sign - --entitlements macos/video/Video.entitlements "$(VIDEO)"
 	cp $(PLAYER_INFO) "$(APP)/Contents/Info.plist"
 	mkdir -p "$(APP)/Contents/Resources"
 	cp LICENSE THIRD_PARTY_NOTICES.md runtime/QuickJS-LICENSE runtime/rquickjs-LICENSE macos/Player.icns "$(APP)/Contents/Resources/"
 	python3 -B tools/notices.py "$(APP)/Contents/Resources/RUST-NOTICES.txt"
-	$(SWIFTC) -O -whole-module-optimization $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Permissions.swift macos/access/AccessURL.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Player.swift -o "$(APP)/Contents/MacOS/IA Player"
+	$(SWIFTC) -O -whole-module-optimization $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Permissions.swift macos/video/VideoTarget.swift macos/access/AccessURL.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Player.swift -o "$(APP)/Contents/MacOS/IA Player"
 	cp target/$(RUST_PROFILE)/ia-runtime "$(APP)/Contents/Helpers/IARuntime"
 	codesign --force --options runtime --sign - --entitlements $(DISP)/Worker.entitlements "$(APP)/Contents/Helpers/IARuntime"
 	cp target/$(RUST_PROFILE)/ia-reader "$(APP)/Contents/Helpers/IAReader"
@@ -118,6 +123,9 @@ import-test-app: player
 	sed 's/IA Player/IAImportTest/g;s/local.ia.iaplayer/local.ia.importtest/g' macos/Info.plist > "$(IMPORT_TEST)/Contents/Info.plist"
 	@if test -d "$(IMPORT_TEST)/Contents/Helpers/IA Playback.app"; then mv "$(IMPORT_TEST)/Contents/Helpers/IA Playback.app" "$$(mktemp -d .build/old-engine.XXXXXX)/engine.bundle"; fi
 	ditto "$(LAUNCHER)" "$(IMPORT_TEST)/Contents/XPCServices/local.ia.player.launcher.xpc"
+	ditto "$(VIDEO)" "$(IMPORT_TEST)/Contents/Helpers/IA Video.app"
+	$(SWIFTC) -D IMPORT_TEST -parse-as-library macos/video/*.swift -o "$(IMPORT_TEST)/Contents/Helpers/IA Video.app/Contents/MacOS/IAVideo"
+	codesign --force --options runtime --sign - --entitlements macos/video/Video.entitlements "$(IMPORT_TEST)/Contents/Helpers/IA Video.app"
 	ditto "$(ACCESS)" "$(IMPORT_TEST)/Contents/XPCServices/local.ia.player.access.xpc"
 	cp "$(APP)/Contents/Helpers/IARuntime" "$(APP)/Contents/Helpers/IAReader" "$(IMPORT_TEST)/Contents/Helpers/"
 	cp examples/*.ia fixtures/score.ia fixtures/counter.ia fixtures/access.ia "$(IMPORT_TEST)/Contents/Resources/"
@@ -126,7 +134,7 @@ import-test-app: player
 	IA_TEST_FIXTURE="$(IMPORT_TEST)/Contents/Resources/publishing/signed.ia" python3 -B tools/test_publishing.py
 	python3 -B tools/maximum_fixture.py "$(IMPORT_TEST)/Contents/Resources/maximum.ia"
 	target/debug/ia-reader < examples/gust.ia > "$(IMPORT_TEST)/Contents/Resources/reply.json"
-	$(SWIFTC) $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Permissions.swift macos/access/AccessURL.swift -D IMPORT_TEST $(DISP)/Player.swift $(DISP)/ImportTests.swift -o "$(IMPORT_TEST)/Contents/MacOS/IAImportTest"
+	$(SWIFTC) $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Permissions.swift macos/video/VideoTarget.swift macos/access/AccessURL.swift -D IMPORT_TEST $(DISP)/Player.swift $(DISP)/ImportTests.swift -o "$(IMPORT_TEST)/Contents/MacOS/IAImportTest"
 	codesign --force --options runtime --sign - --entitlements $(DISP)/Player.entitlements "$(IMPORT_TEST)"
 	codesign --verify --deep --strict "$(IMPORT_TEST)"
 
@@ -220,7 +228,7 @@ test-thumbnails:
 .PHONY: test-access
 test-access:
 	mkdir -p .build
-	$(SWIFTC) -parse-as-library tools/access-test.swift macos/access/AccessURL.swift macos/access/WebRequest.swift -o .build/access-test
+	$(SWIFTC) -parse-as-library tools/access-test.swift macos/video/VideoTarget.swift macos/access/AccessURL.swift macos/access/WebRequest.swift -o .build/access-test
 	.build/access-test
 
 .PHONY: test-storage

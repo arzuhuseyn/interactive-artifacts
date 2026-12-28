@@ -10,7 +10,63 @@ function view(id){
   $('#status').textContent='';
   window.scrollTo(0,0);
 }
+let blockedVideo=false, candidate=null;
+function grantsKey(){return 'ia.video.'+current.report.id}
+function grants(){
+  try{
+    const urls=JSON.parse(localStorage.getItem(grantsKey()));
+    if(Array.isArray(urls))return urls.filter(url=>videoTarget(url)?.url===url).slice(-32);
+  }catch{}
+  return [];
+}
+function dismissVideo(){
+  candidate=null;
+  $('#stream').replaceChildren();
+  $('#video').close();
+}
+function loadVideo(remember){
+  if(!candidate||!current||!$('#video').open)return;
+  const {provider,url}=candidate;
+  if(remember){
+    try{
+      localStorage.setItem(grantsKey(),JSON.stringify([...grants(),url].slice(-32)));
+      $('#forgetVideo').hidden=false;
+    }catch{ $('#destination').textContent='Cannot save permission. Choose Allow once instead.';return }
+  }
+  candidate=null;
+  $('#consent').hidden=true;
+  const frame=document.createElement('iframe');
+  frame.title=provider+' video';
+  frame.src='video.html';
+  frame.allow='fullscreen';
+  frame.addEventListener('load',()=>{
+    if(frame.isConnected)frame.contentWindow.postMessage(url,location.origin);
+  },{once:true});
+  $('#stream').replaceChildren(frame);
+  $('#closeVideo').focus();
+}
+function askVideo(src){
+  const target=videoTarget(src);
+  if(!target||blockedVideo||$('#video').open||!navigator.userActivation.isActive)return;
+  candidate=target;
+  $('#videoName').textContent=target.provider+' · '+target.id;
+  $('#destination').textContent=target.url;
+  $('#consent').hidden=false;
+  $('#video').showModal();
+  $('#closeVideo').focus();
+  if(grants().includes(target.url))loadVideo(false);
+}
+$('#closeVideo').onclick=dismissVideo;
+$('#video').oncancel=event=>{event.preventDefault();dismissVideo()};
+$('#allowVideo').onclick=()=>loadVideo(false);
+$('#rememberVideo').onclick=()=>loadVideo(true);
+$('#blockVideo').onclick=()=>{blockedVideo=true;dismissVideo()};
+$('#forgetVideo').onclick=()=>{
+  try{localStorage.removeItem(grantsKey());$('#forgetVideo').hidden=true}
+  catch{$('#status').textContent='Could not remove permission. Clear site data in your browser.'}
+};
 function stop(message=''){
+  dismissVideo();blockedVideo=false;
   revision++;clearTimeout(timeout);worker?.terminate();worker=null;current=null;
   $('#surface').replaceChildren();document.body.classList.remove('expanded');
   $('#expand').textContent='Expand';view('welcome');$('#status').textContent=message;
@@ -46,6 +102,8 @@ async function inspect(input){
   }catch{if(token===revision)stop('Could not read the file. Try another local copy.')}
 }
 function mount(path,storage={}){
+  dismissVideo();
+  $('#forgetVideo').hidden=!grants().length;
   const frame=document.createElement('iframe');
   frame.setAttribute('sandbox','allow-scripts');
   frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; display-capture 'none'");
@@ -60,6 +118,7 @@ function mount(path,storage={}){
     const channel=new MessageChannel();
     channel.port1.onmessage=({data})=>{
       if(!frame.isConnected||current!==snapshot)return;
+      if(typeof data?.video==='string')return askVideo(data.video);
       if(data?.error)return stop('This page needs desktop playback. Check the compatibility guide.');
       if(typeof data?.path==='string'&&data.path.endsWith('.html')&&Object.hasOwn(snapshot.report.manifest.files,data.path)
         &&typeof data.state==='string'&&data.state.length<=1048576){

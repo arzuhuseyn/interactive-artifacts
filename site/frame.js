@@ -68,6 +68,7 @@ if (self !== parent && self.origin === 'null') {
         if(target?.endsWith('.html'))port.postMessage({path:target,state:JSON.stringify({local:local.snapshot(),session:session.snapshot()})});
       },true);
       const doc=new DOMParser().parseFromString(decode.decode(assets.get(path)),'text/html');
+      videoButtons(doc,url=>port.postMessage({video:url}));
       const scripts=[...doc.querySelectorAll('script[src]')];
       doc.querySelectorAll('script,base,meta,iframe,object,embed,style,link:not([rel=stylesheet])').forEach(el=>el.remove());
       for(const el of doc.querySelectorAll('link[rel=stylesheet],[src],[poster]')){

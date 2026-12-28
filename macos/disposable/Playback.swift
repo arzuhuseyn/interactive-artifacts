@@ -11,6 +11,8 @@ final class Playback: ObservableObject {
     @Published var request: AccessRequest?
     @Published var blocked = Set<String>()
     @Published var processing = false
+    var videoPanel: NSRunningApplication?
+    @Published var videoGrants = Set<String>()
     var brokerSucceeded: Bool?
     var accessChannel: NSXPCConnection?
     var digest = ""
@@ -72,6 +74,9 @@ final class Playback: ObservableObject {
 
     func stop() {
         cancelAccess()
+        Self.closeVideo(videoPanel)
+        videoPanel = nil
+        videoGrants.removeAll()
         digest = ""
         blocked.removeAll()
         deadline?.cancel()
@@ -175,6 +180,7 @@ final class Playback: ObservableObject {
         status = "Opening artifact…"
         starting = true
         digest = snapshot.packageID
+        videoGrants = remember && !reset ? Set(UserDefaults.standard.stringArray(forKey:videoKey) ?? []) : []
         remembersData = remember
         resetOnStart = reset && remember
         let saved = UserDefaults.standard.integer(forKey:"ia.zoom." + digest)

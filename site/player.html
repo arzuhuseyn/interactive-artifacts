@@ -28,6 +28,16 @@
 </section>
 <div id="playing" hidden>
 <div class="bar"><button id="stop">← Stop</button><strong id="name" dir="auto"></strong><button id="expand">Expand</button></div>
+<button id="forgetVideo" hidden>Forget video permissions</button>
+<dialog id="video" aria-labelledby="videoName">
+<div class="flex"><strong id="videoName"></strong><button id="closeVideo">Close</button></div>
+<div id="consent">
+<p>Loading this video shares your IP address, browser details and this site's origin with the provider. The provider may use cookies and contact other services.</p>
+<p id="destination"></p>
+<div class="actions"><button id="blockVideo">Block for session</button><button id="rememberVideo">Always allow this video for this file</button><button id="allowVideo" class="primary">Allow once</button></div>
+</div>
+<div id="stream"></div>
+</dialog>
 <div id="surface"></div></div>
 </main>
 <footer><a href="RUST-NOTICES.txt">Licenses</a><a href="developers.html#browser">Web player limitations</a><a href="developers.html#privacy">Privacy</a></footer>

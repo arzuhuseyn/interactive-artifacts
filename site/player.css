@@ -28,3 +28,11 @@ body.expanded{overflow:hidden}
 .expanded #surface{height:calc(100dvh - 60px);min-height:0}
 .expanded header,.expanded footer{display:none}
 @media(prefers-reduced-motion:reduce){.samples img{transition:none}}
+#video{width:min(850px,94vw);padding:20px;border:0;border-radius:20px;color:var(--ink);background:#fafaf8}
+#video::backdrop{background:#080814aa}
+#video .actions{flex-wrap:wrap;gap:12px;margin:18px 0 0}
+#video p{margin:14px 0;overflow-wrap:anywhere}
+#destination{font:14px monospace}
+#stream iframe{background:black;aspect-ratio:16/9;height:auto;max-height:70dvh;margin-top:16px}
+#forgetVideo{display:block;margin:0 auto 8px}
+.external{margin:0;height:100dvh;background:black}
