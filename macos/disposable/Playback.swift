@@ -9,6 +9,7 @@ final class Playback: ObservableObject {
     @Published private(set) var canGoBack = false
     @Published private(set) var canGoForward = false
     @Published var request: AccessRequest?
+    var access = PlaybackAccess()
     @Published var blocked = Set<String>()
     @Published var processing = false
     var videoPanel: NSRunningApplication?
@@ -76,6 +77,7 @@ final class Playback: ObservableObject {
 
     func stop() {
         if online { shutdown(); return }
+        access = PlaybackAccess()
         originGrants.removeAll()
         cancelAccess()
         Self.closeVideo(videoPanel)
@@ -178,11 +180,13 @@ final class Playback: ObservableObject {
         channel.begin(handle)
     }
 
-    func start(_ snapshot: SceneSnapshot, remember: Bool = true, reset: Bool = false, online: Bool = false) {
+    func start(_ snapshot: SceneSnapshot, remember: Bool = true, reset: Bool = false, online: Bool = false, policy: PlaybackAccess? = nil) {
         stop()
         guard snapshot.scene.web else { return }
         warm(allowNetwork:online && snapshot.scene.document.profile == "web")
         guard launchID != nil else { return }
+        access = policy ?? PlaybackAccess(askOthers:online)
+        blocked = access.blocked
         generation = generation == .max ? 1 : generation + 1
         status = "Opening artifact…"
         starting = true

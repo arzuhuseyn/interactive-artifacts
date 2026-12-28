@@ -25,6 +25,7 @@ pub extern "C" fn inspect() -> *const u8 {
     let response = match result {
         Err(err) => json!({"error":err.code()}),
         Ok((report, files)) => {
+            let hints = ia_core::web::access_hints(&files);
             let inventory: Vec<_> = files
                 .into_iter()
                 .map(|(name, data)| {
@@ -32,7 +33,7 @@ pub extern "C" fn inspect() -> *const u8 {
                     (name, bytes.as_ptr() as usize, bytes.len())
                 })
                 .collect();
-            json!({"manifest":report.manifest,"id":report.package_id,"publisher":report.publisher,
+            json!({"accessHints":hints,"manifest":report.manifest,"id":report.package_id,"publisher":report.publisher,
                 "size":report.expanded_bytes,"inventory":inventory})
         }
     };

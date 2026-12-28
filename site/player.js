@@ -11,6 +11,25 @@ function view(id){
   window.scrollTo(0,0);
 }
 let blockedVideo=false, candidate=null;
+const sessionVideos=new Set();
+function reviewAccess(hints){
+  const found=new Set(hints||[]);
+  const lines=['Page storage is temporary. Stop clears it.'];
+  if(found.has('file.pick')||found.has('file.open'))lines.push('File selection detected. Only choose files you want to share.');
+  if(found.has('file.download')||found.has('file.save'))lines.push('File export detected. Browser downloads are blocked in this preview.');
+  if(found.has('camera.photo')||found.has('microphone.clip')||found.has('media.live'))lines.push('Camera or microphone use detected. The preview has no direct device access.');
+  if(found.has('clipboard.read')||found.has('clipboard.write'))lines.push('Clipboard requests detected. Native clipboard access is unavailable.');
+  if(found.has('network.get'))lines.push('Native HTTPS requests require the Mac Player.');
+  if(found.has('storage.read')||found.has('storage.write'))lines.push('Native saved notes require the Mac Player.');
+  if(found.has('video.embed'))lines.push('External videos can share your IP address with a provider.');
+  lines.push('This list comes from the source. Code can make additional requests while running.');
+  $('#detected').textContent=lines.join(' ');
+  $('#videoChoice').hidden=!found.has('video.embed');
+  $('#videoPrompts').checked=false;
+  $('#useSaved').checked=false;
+  $('#savedChoice').hidden=!grants().length;
+  sessionVideos.clear();
+}
 function grantsKey(){return 'ia.video.'+current.report.id}
 function grants(){
   try{
@@ -30,6 +49,7 @@ function loadVideo(remember){
   if(remember){
     try{
       localStorage.setItem(grantsKey(),JSON.stringify([...grants(),url].slice(-32)));
+      sessionVideos.add(url);
       $('#forgetVideo').hidden=false;
     }catch{ $('#destination').textContent='Cannot save permission. Choose Allow once instead.';return }
   }
@@ -48,13 +68,15 @@ function loadVideo(remember){
 function askVideo(src){
   const target=videoTarget(src);
   if(!target||blockedVideo||$('#video').open||!navigator.userActivation.isActive)return;
+  const saved=sessionVideos.has(target.url)||($('#useSaved').checked&&grants().includes(target.url));
+  if(!saved&&!$('#videoChoice').hidden&&!$('#videoPrompts').checked)return;
   candidate=target;
   $('#videoName').textContent=target.provider+' · '+target.id;
   $('#destination').textContent=target.url;
   $('#consent').hidden=false;
   $('#video').showModal();
   $('#closeVideo').focus();
-  if(grants().includes(target.url))loadVideo(false);
+  if(saved)loadVideo(false);
 }
 $('#closeVideo').onclick=dismissVideo;
 $('#video').oncancel=event=>{event.preventDefault();dismissVideo()};
@@ -62,6 +84,8 @@ $('#allowVideo').onclick=()=>loadVideo(false);
 $('#rememberVideo').onclick=()=>loadVideo(true);
 $('#blockVideo').onclick=()=>{blockedVideo=true;dismissVideo()};
 $('#forgetVideo').onclick=()=>{
+  sessionVideos.clear();
+  $('#useSaved').checked=false;$('#savedChoice').hidden=true;
   try{localStorage.removeItem(grantsKey());$('#forgetVideo').hidden=true}
   catch{$('#status').textContent='Could not remove permission. Clear site data in your browser.'}
 };
@@ -115,6 +139,7 @@ async function inspect(input){
       clearTimeout(timeout);worker.terminate();worker=null;
       if(data.error)return stop('Cannot open this file ('+text(data.error)+'). Choose a supported web archive.');
       current=data;
+      reviewAccess(data.report.accessHints);
       current.sites=new Set();
       $('#connections').textContent='Website access · Review and restart';
       $('#siteList').replaceChildren();$('#sites').hidden=true;

@@ -74,7 +74,7 @@ iactl inspect clicks.ia
 iactl unpack clicks.ia clicks-source
 ```
 
-Open [Web Player](../site/player.html), choose clicks.ia and check its title and file list. Select Trust and play for this code you just wrote. Press the button twice and expect 2. On macOS, use `make install` from the checkout, then `open clicks.ia`. With remembering enabled, close and reopen the same file to confirm the counter still reads 2.
+Open [Web Player](../site/player.html), choose clicks.ia and check its title and file list. Select Play with these choices for this code you just wrote. Press the button twice and expect 2. On macOS, use `make install` from the checkout, then `open clicks.ia`. With remembering enabled, close and reopen the same file to confirm the counter still reads 2.
 
 ## Develop a larger project
 

@@ -13,6 +13,7 @@ struct SceneModel {
         let display, output: String
     }
     struct Document: Decodable {
+        let accessHints: [String]?
         let origins: [String]?
         let project: String?
         let publisher: String?

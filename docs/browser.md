@@ -1,6 +1,6 @@
 # Web Player compatibility
 
-[Open Web Player](../site/player.html) in a recent browser with WebAssembly, workers, Blob URLs and sandboxed frames enabled. Choose or drop a local file, review metadata, inspect its inventory and compare any publisher fingerprint through an independent channel. The file selection step runs the shared Rust reader inside a disposable worker. It does not run artifact code. Only select Trust and play for code you already trust.
+[Open Web Player](../site/player.html) in a recent browser with WebAssembly, workers, Blob URLs and sandboxed frames enabled. Choose or drop a local file, review metadata, inspect its inventory and compare any publisher fingerprint through an independent channel. The file selection step runs the shared Rust reader inside a disposable worker. It does not run artifact code. Only select Play with these choices for code you already trust.
 
 ![Web Player with a drop area and Night Shift, Koi and Slipstream examples](images/web-player.png)
 
@@ -17,7 +17,7 @@
 
 ## Website access
 
-On iafiles.com, compatible browsers with credentialless frames and separate local and loopback network controls show website choices for [web projects](web.md). Select individual HTTPS origins before playing. Data and executable resources have separate checkboxes. All start unchecked. A blocked request can add a new site for review. Review and restart ends the current session and discards changes. Stop clears the selection. Earlier profiles and unsupported browsers use the offline preview.
+On iafiles.com, compatible browsers with credentialless frames and separate local and loopback network controls show website choices for [web projects](web.md). Review detected capabilities before playing. Enable requests for external videos or reuse saved video approvals explicitly. Select individual HTTPS origins before playing. Data and executable resources have separate checkboxes. All start unchecked. A blocked request can add a new site for review. Review and restart ends the current session and discards changes. Stop clears the selection. Earlier profiles and unsupported browsers use the offline preview.
 
 The browser enforces the chosen content policy and its own address-space protections. It cannot provide the desktop connection broker. Use desktop for WebSockets, general inline frames and native file or device prompts. Avoid granting access to untrusted code.
 

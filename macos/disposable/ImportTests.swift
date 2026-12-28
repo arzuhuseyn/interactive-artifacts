@@ -503,6 +503,17 @@ struct ImportTests {
             return request
         }
         let forms = try SceneReader.verify(SceneSnapshot.read(resources.appendingPathComponent("forms.ia")))
+        let actions = Set(PlaybackAccess.native(forms.scene.document))
+        precondition(actions == ["camera.photo","microphone.clip","file.download","file.pick"])
+        let review = NSHostingView(rootView: ReviewScene(snapshot:forms,cancel:{},approve:{_,_ in}))
+        precondition(review.fittingSize.width <= 700 && review.fittingSize.height <= 610)
+        let denied = PlaybackAccess(blocked:actions).forSession(forms,remember:false)
+        player.start(forms,remember:false,policy:denied)
+        for _ in 0..<160 where !player.ready { try await Task.sleep(nanoseconds:50_000_000) }
+        try await click(80)
+        try await Task.sleep(nanoseconds:350_000_000)
+        precondition(player.ready && player.request == nil && player.blocked == actions)
+        print("PASS initial review, detected device and file access, blocked before use")
         player.start(forms,remember:false)
         for _ in 0..<160 where !player.ready { try await Task.sleep(nanoseconds:50_000_000) }
         try await click(80)
@@ -554,6 +565,26 @@ struct ImportTests {
             }
             player.stop()
             precondition(!player.online && player.running == nil)
+        }
+        if live {
+            let origin = "origin.data https://iafiles.com"
+            let key = "ia.origins." + item.packageID
+            UserDefaults.standard.set([origin],forKey:key)
+            defer { UserDefaults.standard.removeObject(forKey:key) }
+            let saved = PlaybackAccess(useSaved:true)
+            precondition(!saved.forSession(item,remember:false).online)
+            precondition(!PlaybackAccess().forSession(item,remember:true).online)
+            precondition(saved.forSession(item,remember:true).sites == [origin])
+            let choices = PlaybackAccess(sites:[origin,"origin.code https://not-listed.example.org"]).forSession(item,remember:false)
+            precondition(choices.sites == [origin])
+            player.start(item,remember:false,online:choices.online,policy:choices)
+            try await waitForColor(green:true)
+            precondition(player.request == nil)
+            player.receiveAccess(["operation":"origin.code","value":"https://iafiles.com","token":UUID().uuidString])
+            precondition(player.request == nil && !player.access.sites.contains("origin.code https://iafiles.com"))
+            player.stop()
+            precondition(!player.access.online)
+            print("PASS upfront origin grant, private isolation, explicit saved consent and teardown")
         }
         print("PASS offline, permission prompt, denial, teardown, live image=\(live)")
     }

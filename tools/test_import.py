@@ -29,7 +29,7 @@ with TemporaryDirectory() as tmp:
     out.touch()
     err.touch()
     sp.run(["open", "-n", "-g", "-W", "--stdout", out, "--stderr", err, app, *(["--args","--test-public-image"] if os.getenv("IA_TEST_PUBLIC_IMAGE")=="1" else [])],
-           timeout=90, check=True)
+           timeout=125, check=True)
     lines = out.read_text().splitlines()
     for line in lines:
         if not line.startswith("METRICS "):

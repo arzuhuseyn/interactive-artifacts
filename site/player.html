@@ -20,14 +20,20 @@
 <div class="samples" id="examples"></div>
 </div>
 <section id="review" hidden>
-<small>FILE REVIEW</small><h2 id="title" dir="auto"></h2><p id="description" dir="auto"></p>
+<small>REVIEW PERMISSIONS</small><h2 id="title" dir="auto"></h2><p id="description" dir="auto"></p>
+<div id="permissions">
+<strong>Access for this playback</strong>
+<p id="detected"></p>
+<label id="videoChoice" hidden><input type="checkbox" id="videoPrompts"> Ask before opening external videos</label>
+<label id="savedChoice" hidden><input type="checkbox" id="useSaved"> Use saved video approvals for this exact file</label>
+</div>
 <dl id="metadata"></dl>
 <details><summary>File inventory</summary><ul id="inventory"></ul></details>
 <p><strong>Only run code you trust.</strong> Verification checks file integrity. Scripts could show misleading content, make network attempts or freeze this tab. The browser preview has temporary storage and no native permissions. Stop discards changes.</p>
 <fieldset id="sites" hidden><legend>Website access for this playback</legend>
 <p>Leave everything unchecked to preview offline. Approved sites can receive your IP address and artifact data. External scripts can read or change the page. Select only sites you trust.</p>
 <div id="siteList"></div></fieldset>
-<div class="actions"><button id="play" class="primary">Trust and play →</button><button id="cancel">Cancel</button></div>
+<div class="actions"><button id="play" class="primary">Play with these choices →</button><button id="cancel">Cancel</button></div>
 </section>
 <div id="playing" hidden>
 <div class="bar"><button id="stop">← Stop</button><strong id="name" dir="auto"></strong><button id="expand">Expand</button></div>

@@ -28,6 +28,46 @@ function review(bytes,reader) {
   return model;
 }
 
+function reviewText(model){
+  const hints=new Set(model.accessHints||[]);
+  const lines=[];
+  if(model.profile==='web')lines.push('Website access starts off. Detected sites: '+((model.origins||[]).join(', ')||'none')+'.');
+  if(hints.has('file.pick')||hints.has('file.open'))lines.push('File selection detected. Choose files carefully.');
+  if(hints.has('camera.photo')||hints.has('microphone.clip')||hints.has('media.live'))lines.push('Camera or microphone use detected. Capture is unavailable.');
+  if(hints.has('video.embed'))lines.push('Video embeds may contact an external provider.');
+  if([...hints].some(k=>/^(clipboard\.|file\.(download|save)|network\.|storage\.)/.test(k)))lines.push('Native clipboard, export, saved notes and HTTPS actions are unavailable.');
+  return lines.join('\n');
+}
+
+async function chooseSites(model,dialog){
+  const grants=new Set();
+  if(model.profile!=='web')return {ask:false,grants};
+  const sites=model.origins||[];
+  const choice=await dialog.showMessageBox({
+    title:'IA Player · Website permissions',message:'Which connections should this file have?',
+    detail:'Sites may receive your IP address and artifact data. Remote scripts can access saved progress. Additional sites can be requested while running.',
+    buttons:['Stay offline','Ask during playback',...(sites.length?['Choose sites now']:[]),'Cancel'],
+    defaultId:0,cancelId:sites.length?3:2
+  });
+  if(choice.response<2)return {ask:choice.response===1,grants};
+  if(!sites.length||choice.response!==2)return null;
+  for(const [index,url] of sites.entries()){
+    const data=url.startsWith('wss:')?'Allow WebSocket':'Allow data and media';
+    const options=['Block',data];
+    if(url.startsWith('https:'))options.push('Allow data and code');
+    const {response}=await dialog.showMessageBox({
+      title:'IA Player · Website '+(index+1)+' of '+sites.length,message:url,
+      detail:'Applies to this session only. Code includes scripts, styles and frames. Unlisted sites stay blocked.',
+      buttons:[...options,'Block remaining','Cancel'],defaultId:0,cancelId:options.length+1
+    });
+    if(response===options.length+1)return null;
+    if(response===options.length)break;
+    if(response===1||response===2)grants.add('origin.data '+url);
+    if(response===2)grants.add('origin.code '+url);
+  }
+  return {ask:false,grants};
+}
+
 async function start(openPackage) {
   const {app,dialog,Menu,nativeImage} = require('electron');
   const {verifiedAssets} = require('./package.cjs');
@@ -52,7 +92,7 @@ async function start(openPackage) {
   const scope = model.project ? 'Signed updates of '+model.project : 'Identical copies of this file';
   const {response} = await dialog.showMessageBox({type:'question',icon,title:'IA Player · Review',
     message:model.title,buttons:['Cancel','Play','Play privately','Clear data…'],defaultId:0,cancelId:0,
-    detail:who+'\n\nPlay remembers data on this PC. '+scope+' share it.'+'\n\nFile SHA-256\n'+model.packageID+'\n\nRuns local HTML and JavaScript. Only play files you trust.'});
+    detail:who+'\n'+reviewText(model)+'\n\nPlay remembers data on this PC. '+scope+' share it.'+'\n\nFile SHA-256\n'+model.packageID+'\n\nRuns local HTML and JavaScript. Only play files you trust.'});
   if (response===0) return app.quit();
   if (response===3) {
     const confirm=await dialog.showMessageBox({type:'warning',title:'IA Player',
@@ -60,15 +100,14 @@ async function start(openPackage) {
       buttons:['Cancel','Clear and Play'],defaultId:0,cancelId:0});
     if (confirm.response!==1) return app.quit();
   }
-  const online=model.profile==='web' && (await dialog.showMessageBox({
-    title:'IA Player',message:'Ask before connecting to websites?',
-    detail:'You can review each destination during playback. Declared sites (other requests may appear):\n'+(model.origins||[]).join('\n'),
-    buttons:['Stay offline','Ask for each site'],defaultId:0,cancelId:0
-  })).response===1;
+  const access=await chooseSites(model,dialog);
+  if(!access)return app.quit();
+  const online=access.ask||access.grants.size>0;
   const {window} = await openPackage('windows',verifiedAssets(bytes,model.packageID),(win,_valid,item)=>{
     if(online){
-      win.setTitle('IA Player · Ask before connecting');
+      win.setTitle('IA Player · Website access enabled');
       item.prompt=async(op,url)=>{
+        if(!access.ask)return access.grants.has(op+' '+url);
         const result=await dialog.showMessageBox({title:'IA Player',type:'warning',
           message:op==='origin.code'?'Allow external code or a frame?':'Allow network requests?',
           detail:url+'\nThis site can receive artifact data and your IP address. Remote code may access saved data.',
@@ -88,4 +127,4 @@ async function start(openPackage) {
   },response===3?'reset':response===2?'private':'remember',online);
   window.show();
 }
-module.exports={start,review,snapshot};
+module.exports={start,review,snapshot,reviewText,chooseSites};

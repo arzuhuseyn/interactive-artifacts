@@ -40,7 +40,7 @@ pub fn scene_reply(input: &[u8]) -> Result<Vec<u8>, u8> {
     if input.len() > MAX_PACKAGE {
         return Err(66);
     }
-    let report = ia_core::reader::verify(input).map_err(|err| match err {
+    let (report, files) = ia_core::reader::verified_assets(input).map_err(|err| match err {
         ia_core::reader::Error::Profile => 65,
         ia_core::reader::Error::Limit => 66,
         ia_core::reader::Error::Digest => 67,
@@ -50,7 +50,7 @@ pub fn scene_reply(input: &[u8]) -> Result<Vec<u8>, u8> {
     let scene = if m.is_web() {
         // Digests select custom covers only. A new valid project gets a static
         // preview from its inventory, with no HTML execution during review.
-        web_cover(input, &report).unwrap_or_else(|| {
+        web_cover(&files, &report).unwrap_or_else(|| {
             let pages = m
                 .files
                 .keys()
@@ -70,6 +70,12 @@ pub fn scene_reply(input: &[u8]) -> Result<Vec<u8>, u8> {
         "packageID": report.package_id, "profile":m.profile, "title":m.title,
         "description":m.description, "scene":scene
     });
+    if m.is_web() {
+        let hints = ia_core::web::access_hints(&files);
+        if !hints.is_empty() {
+            reply["accessHints"] = serde_json::json!(hints);
+        }
+    }
     if let Some(origins) = m.origins() {
         reply["origins"] = serde_json::json!(origins)
     }
@@ -80,7 +86,6 @@ pub fn scene_reply(input: &[u8]) -> Result<Vec<u8>, u8> {
         reply["publisher"] = publisher.into();
     }
     if m.files.contains_key(ia_core::PREVIEW)
-        && let Ok((_, files)) = ia_core::reader::web_assets(input)
         && let Some(bitmap) = files.get(ia_core::PREVIEW).and_then(|b| pixels(b))
     {
         use base64::Engine;
@@ -124,7 +129,10 @@ pub unsafe extern "C" fn ia_thumbnail_scene(
     .unwrap_or(0)
 }
 
-fn web_cover(input: &[u8], report: &ia_core::reader::Report) -> Option<serde_json::Value> {
+fn web_cover(
+    files: &ia_core::reader::Payload,
+    report: &ia_core::reader::Report,
+) -> Option<serde_json::Value> {
     use serde_json::{Value, json};
     let pins: Value = serde_json::from_str(include_str!("../../chromium/reviewed.json")).ok()?;
     if let Some((key, pin)) = pins
@@ -138,7 +146,6 @@ fn web_cover(input: &[u8], report: &ia_core::reader::Report) -> Option<serde_jso
     if m.entry != "index.html" || m.files.len() != 4 || report.expanded_bytes > 32 * 1024 {
         return None;
     }
-    let (_, files) = ia_core::reader::web_assets(input).ok()?;
     for (name, expected) in [
         (
             "index.html",

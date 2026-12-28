@@ -110,9 +110,14 @@ pub fn verify(input: impl Read) -> Result<Report> {
 pub type Payload = std::collections::BTreeMap<String, Vec<u8>>;
 
 /// Return the exact verified byte inventory without creating any files.
-pub fn web_assets(input: impl Read) -> Result<(Report, Payload)> {
+pub fn verified_assets(input: impl Read) -> Result<(Report, Payload)> {
     let mut payload = Payload::new();
     let report = verify_with(input, Some(&mut payload))?;
+    Ok((report, payload))
+}
+
+pub fn web_assets(input: impl Read) -> Result<(Report, Payload)> {
+    let (report, payload) = verified_assets(input)?;
     if !report.manifest.is_web() {
         return Err(Profile);
     }

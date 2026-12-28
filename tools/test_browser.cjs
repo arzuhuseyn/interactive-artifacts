@@ -153,15 +153,29 @@ async function run(){
       providers.push(route.request().url());
       await route.fulfill({contentType:'text/html',body:'<p>Simulated provider</p>'});
     });
-    const videos=async()=>{
+    await page.locator('#file').setInputFiles('fixtures/forms.ia');
+    await page.locator('#detected').filter({hasText:'Camera or microphone'}).waitFor();
+    assert.match(await page.locator('#detected').innerText(),/File selection/);
+    assert.equal(await page.locator('#surface iframe').count(),0);
+    await page.locator('#cancel').click();
+    const videos=async(ask=true)=>{
       await page.locator('#file').setInputFiles('fixtures/videos.ia');
+      await page.locator('#videoPrompts').waitFor();
+      assert.equal(await page.locator('#videoPrompts').isChecked(),false);
+      if(ask)await page.locator('#videoPrompts').check();
       await page.locator('#play').click();
       const f=page.frameLocator('#surface iframe');
       await f.getByText('Watch on YouTube').waitFor();
       assert.equal(await f.locator('iframe').count(),0);
       return f;
     };
-    let content=await videos();
+    let content=await videos(false);
+    await content.getByText('Watch on YouTube').click();
+    assert.equal(await page.locator('#video').isVisible(),false);
+    assert.deepEqual(providers,[]);
+    await page.locator('#stop').click();
+    console.log('PASS upfront review, blocked videos and device hints before execution');
+    content=await videos();
     await content.getByText('Watch on YouTube').click();
     await page.locator('#blockVideo').click();
     await content.getByText('Watch on Vimeo').click();

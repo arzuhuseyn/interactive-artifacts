@@ -46,9 +46,13 @@ IA 0.4 accepts up to 127 payload files, 8 MiB each, 16 MiB archived and 32 MiB e
 
 ## Playback and consent
 
-On Mac, select **Ask before connecting to websites** during review, or use **Access** to restart in that mode. The Player asks for the destination when a request occurs. **Deny** blocks that type of access for the rest of playback. **Allow this session** permits further requests of that type to the same scheme, host and port. Code, styles and frames request a separate approval from ordinary data. A page can still interpret data as code, so review both carefully.
+On Mac, **Review permissions** appears before the page runs. Select the sites this session can contact. **Data and media** covers requests such as images and API calls. **Scripts, styles and frames** allows external resources that can change the page. A WebSocket has its own switch. Unselected access stays blocked unless you choose **Ask during playback for other website access** or enable saved approvals. Choose **Play with these choices** to start.
 
-You may remember a decision for an exact file when saving data. Private sessions ignore remembered decisions. Use **Access** to forget website permissions and restart offline. Restarting discards unsaved work. Closing playback ends the connected helper. The Mac uses different sandbox containers for offline and connected playback. Clear saved data in each mode you used.
+The reader checks source text for file, camera, microphone, clipboard, video and other native requests. Select the prompts you want to receive. A selected request still needs confirmation when used. This check can find unused strings and miss dynamically generated requests. Additional device and file actions still require approval. Use **Access** to change blocks or review website access.
+
+**Deny** blocks that type of access for the rest of playback. **Allow this session** permits further requests of that type to the same scheme, host and port. Code, styles and frames request a separate approval from ordinary data. A page can still interpret data as code, so review both carefully.
+
+You may remember a decision for an exact file when saving data. Choose **Use saved approvals for this file** during review to reuse them. Private sessions ignore remembered decisions. Use **Access** to forget website permissions and restart offline. Restarting discards unsaved work. Closing playback ends the connected helper. The Mac uses different sandbox containers for offline and connected playback. Clear saved data in each mode you used.
 
 | Feature | Desktop web profile |
 |---|---|

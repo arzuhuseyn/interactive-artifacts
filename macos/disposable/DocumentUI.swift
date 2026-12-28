@@ -114,64 +114,124 @@ struct FileInfo: View {
 struct ReviewScene: View {
     let snapshot: SceneSnapshot
     let cancel: () -> Void
-    let approve: (Bool, Bool) -> Void
-    @State private var online = false
+    let approve: (Bool, PlaybackAccess) -> Void
+    @State private var choices = PlaybackAccess()
+    @State private var requested = Set<String>()
     @State private var remember = true
     @State private var details = false
 
+    private var doc: SceneModel.Document { snapshot.scene.document }
+    private var native: [String] { PlaybackAccess.native(doc) }
+    private var saved: [String] {
+        let defaults = UserDefaults.standard
+        let origins = defaults.stringArray(forKey:"ia.origins." + snapshot.packageID) ?? []
+        let videos = defaults.stringArray(forKey:"ia.videos." + snapshot.packageID) ?? []
+        return origins.map { $0.replacingOccurrences(of:"origin.data ",with:"Data · ").replacingOccurrences(of:"origin.code ",with:"Code · ") } + videos
+    }
+    private func selection(_ key:String, in values:Binding<Set<String>>) -> Binding<Bool> {
+        Binding(get:{ values.wrappedValue.contains(key) },set:{ value in
+            if value { values.wrappedValue.insert(key) } else { values.wrappedValue.remove(key) }
+        })
+    }
+
+    @ViewBuilder private var websites: some View {
+        let origins = doc.origins ?? []
+        Divider()
+        Label("Website access",systemImage:"globe").font(.headline)
+        if origins.isEmpty {
+            Text("No sites listed. The page may build addresses while running.").font(.callout)
+        } else {
+            Text("Choose what to allow this time. Sites can receive your IP and artifact data. Remote scripts can read or change the page.")
+                .font(.callout).fixedSize(horizontal:false,vertical:true)
+            ForEach(origins,id: \.self) { origin in
+                VStack(alignment:.leading,spacing:8) {
+                    Text(verbatim:origin).font(.system(.body,design:.monospaced)).textSelection(.enabled)
+                        .fixedSize(horizontal:false,vertical:true)
+                    HStack(spacing:18) {
+                        Toggle(origin.hasPrefix("wss:") ? "WebSocket" : "Data and media",
+                               isOn:selection("origin.data " + origin,in:$choices.sites))
+                        if origin.hasPrefix("https:") {
+                            Toggle("Scripts, styles and frames",isOn:selection("origin.code " + origin,in:$choices.sites))
+                        }
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(12)
+                    .background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
+            }
+        }
+        Toggle("Ask during playback for other website access",isOn:$choices.askOthers)
+        Text("Unselected connections are blocked unless you enable prompts or use saved approvals.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+    }
+
+    @ViewBuilder private var privileges: some View {
+        if remember && !saved.isEmpty {
+            Toggle("Use saved approvals for this file",isOn:$choices.useSaved)
+            ForEach(saved,id: \.self) { grant in
+                Text(verbatim:grant).font(.caption.monospaced()).fixedSize(horizontal:false,vertical:true)
+            }
+        }
+        if !native.isEmpty {
+            Divider()
+            Label("Requests found in this file",systemImage:"hand.raised").font(.headline)
+            Text("Select which requests to see. You'll confirm the action when used. Unchecked requests are blocked.")
+                .font(.callout).fixedSize(horizontal:false,vertical:true)
+            ForEach(native,id: \.self) { key in
+                Toggle(AccessRequest.labels[key] ?? key,isOn:selection(key,in:$requested))
+                    .disabled(!remember && key.hasPrefix("storage."))
+            }
+        }
+        if doc.accessHints?.contains("media.live") == true {
+            Text("Live camera and microphone streams are unavailable.").font(.callout)
+        }
+        if doc.profile == "web" { websites }
+        if native.isEmpty && (doc.origins ?? []).isEmpty {
+            Text("No additional permissions detected.").foregroundStyle(.secondary)
+        }
+        Text("Code can make other requests at runtime. New device and file actions always need your approval.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+    }
+
     var body: some View {
         let web = snapshot.scene.web
-        VStack(alignment: .leading, spacing: 16) {
-            Label("Review artifact", systemImage: "doc.text.magnifyingglass")
+        VStack(alignment:.leading,spacing:14) {
+            Label(web ? "Review permissions" : "Review artifact",systemImage:"lock.shield")
                 .font(.headline).foregroundStyle(Palette.mint)
-            HStack(spacing: 14) {
+            HStack(spacing:14) {
                 if let cover = ArtifactCover.galleryImage(snapshot.scene) {
-                    Image(decorative: cover, scale: 2).resizable()
-                        .frame(width: 128, height: 80).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Image(decorative:cover,scale:2).resizable().frame(width:96,height:60).clipShape(RoundedRectangle(cornerRadius:9))
                 }
-                Text(verbatim: snapshot.scene.document.title)
-                    .font(.system(size: 25, weight: .bold)).lineLimit(2)
+                VStack(alignment:.leading,spacing:5) {
+                    Text(verbatim:doc.title).font(.title2.bold()).lineLimit(2)
+                    Text(doc.publisher.map { "Signed by key " + $0.prefix(12) + "… · Verify in File Details" } ?? "Unverified author · Only open files you trust")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
-            Label(web ? "Runs local HTML, CSS and JavaScript. External access requires your approval." :
-                  "Experimental JavaScript. Each button runs code from this file in a separate process.",
-                  systemImage: "lock.shield").fixedSize(horizontal: false, vertical: true)
-            if let key = snapshot.scene.document.publisher {
-                Label("Signed by key \(key.prefix(12))… · Verify the fingerprint in File Details", systemImage: "signature")
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Label("Unverified author · Only open files you trust", systemImage: "person.crop.circle.badge.questionmark")
-            }
-            if web {
-                Toggle(isOn: $remember) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Remember data on this Mac").font(.headline)
-                        Text(remember ? (snapshot.scene.document.project.map { "Shared with signed updates of " + $0 } ?? "Shared by identical copies of this file") : "Private session · Saved data stays untouched")
+            Divider()
+            ScrollView {
+                VStack(alignment:.leading,spacing:12) {
+                    if web {
+                        Toggle("Remember data on this Mac",isOn:$remember).font(.headline)
+                        Text(remember ? (doc.project.map { "Shared with signed updates of " + $0 } ?? "Identical copies can read saved progress.") : "Private session · Saved data and approvals stay untouched")
                             .font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        privileges
+                    } else {
+                        Text("Each button runs JavaScript in a separate process. No website or device access.")
                     }
-                }.toggleStyle(.switch)
-            }
-            if snapshot.scene.document.profile == "web" {
-                Toggle("Ask before connecting to websites",isOn:$online).toggleStyle(.switch)
-                if online {
-                    let origins = snapshot.scene.document.origins ?? []
-                    Text("Saved permissions apply to this exact file when remembering data. Other sites may be requested during playback.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if !origins.isEmpty {
-                        ScrollView { Text(verbatim:origins.joined(separator:"\n")).frame(maxWidth:.infinity,alignment:.leading) }
-                            .font(.caption.monospaced()).frame(maxHeight:62)
-                    }
-                }
-            }
-            DisclosureGroup("File Details", isExpanded: $details) {
-                FileInfo(snapshot: snapshot, showAuthor: false).padding(.top, 8)
-            }.padding(14).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
+                    DisclosureGroup("File Details",isExpanded:$details) {
+                        FileInfo(snapshot:snapshot,showAuthor:false).padding(.top,8)
+                    }.padding(12).background(.white.opacity(0.055),in:RoundedRectangle(cornerRadius:12))
+                }.toggleStyle(.checkbox).frame(maxWidth:.infinity,alignment:.leading).padding(.trailing,10)
+            }.frame(height:web ? 320 : 155)
+            Divider()
             HStack {
-                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button("Cancel",action:cancel).keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(web ? (remember ? "Play" : "Play Privately") : "Open interactive file") { approve(web && remember, online) }
-                    .buttonStyle(PlayerButton(primary: true))
-            }.padding(.top, 6)
-        }.buttonStyle(PlayerButton()).padding(30).frame(width: 472)
+                Button(web ? "Play with these choices" : "Open interactive file") {
+                    var policy = choices
+                    policy.blocked = Set(native).subtracting(requested)
+                    approve(web && remember,policy.forSession(snapshot,remember:remember))
+                }.buttonStyle(PlayerButton(primary:true))
+            }
+        }.buttonStyle(PlayerButton()).padding(24).frame(width:510)
     }
 }

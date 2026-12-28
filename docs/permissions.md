@@ -1,6 +1,6 @@
 # Player permissions
 
-See [web projects](web.md) for IA 0.4 per-origin approval, standard file inputs, capture and download controls. The following limits apply to explicit native API requests.
+See [web projects](web.md) for IA 0.4 per-origin approval, standard file inputs, capture and download controls. Before playback, select the native requests you want to review at the moment of use. Unchecked requests detected by the reader are blocked. You can unblock them using Access. The following limits apply to explicit native API requests.
 
 The review controls [browser persistence](state.md). Only individual external videos can have saved grants. Browser requests for external resources and device access remain blocked. An artifact can ask the native Player to perform a single action. Review the full destination or text and deny anything unexpected. A URL may contain information the artifact wants to send. Once you share data, the artifact can use it in the current session and include it in later requests.
 
@@ -45,7 +45,7 @@ Add a static player iframe to a packaged HTML page. Replace the sample IDs with 
 
 In offline mode the macOS Player and Web Player replace these controls at page load with local buttons. An actual click requests permission. The Player shows the exact destination. **Allow once** opens a separate video panel on macOS or a dialog in the Web Player. The provider may require another click to start playback. **Block for session** stops all further video requests until you stop playback. On macOS you can also unblock them in Access.
 
-**Always allow this video for this file** saves the exact URL against the file's SHA-256 digest. The next click on that video can connect without another prompt. Edits and different videos need their own approval. Choose **Forget video permissions** in the Mac Access menu or above the Web Player canvas to remove saved approvals for the file. Close an open video to stop that stream. Private playback on Mac ignores saved grants. Browser grants use the host site's local storage and survive Stop when available. They are separate from temporary artifact storage.
+**Always allow this video for this file** saves the exact URL against the file's SHA-256 digest. On subsequent opens, explicitly enable saved approvals to reuse them. Edits and different videos need their own approval. Choose **Forget video permissions** in the Mac Access menu or above the Web Player canvas to remove saved approvals for the file. Close an open video to stop that stream. Private playback on Mac ignores saved grants. Browser grants use the host site's local storage and survive Stop when available. They are separate from temporary artifact storage.
 
 Accepted sources are HTTPS URLs on www.youtube.com or www.youtube-nocookie.com with /embed/ and an 11-character video ID, or player.vimeo.com with /video/ and a numeric ID of up to 12 digits. Omit query parameters and fragments. The Player uses youtube-nocookie.com or Vimeo's dnt=1 option. Providers can receive your IP, the video ID and browser or app information and can load resources from other services. An ID can itself identify you. Neither provider receives the artifact files through this feature.
 

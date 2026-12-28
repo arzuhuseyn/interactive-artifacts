@@ -1,6 +1,36 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+// The Player owns this state. Packages can suggest permissions, never set them.
+struct PlaybackAccess {
+    var sites = Set<String>()
+    var askOthers = false
+    var useSaved = false
+    var blocked = Set<String>()
+    var online: Bool { askOthers || !sites.isEmpty }
+
+    static func native(_ document: SceneModel.Document) -> [String] {
+        (document.accessHints ?? []).filter {
+            AccessRequest.labels[$0] != nil && !$0.hasPrefix("origin.") &&
+            (document.profile == "web" || !["file.pick","file.download"].contains($0))
+        }
+    }
+
+    func forSession(_ snapshot: SceneSnapshot, remember: Bool) -> Self {
+        var result = self
+        let origins = snapshot.scene.document.origins ?? []
+        let declared = Set(origins.flatMap { origin in
+            origin.hasPrefix("https://") ? ["origin.data " + origin, "origin.code " + origin] : ["origin.data " + origin]
+        })
+        result.sites.formIntersection(declared)
+        result.useSaved = remember && useSaved
+        if result.useSaved {
+            result.sites.formUnion(UserDefaults.standard.stringArray(forKey:"ia.origins." + snapshot.packageID) ?? [])
+        }
+        return result
+    }
+}
+
 struct AccessRequest: Identifiable {
     static let labels = [
         "origin.code":"Load external code, styles or frames for this session",
@@ -44,11 +74,13 @@ extension Playback {
     var originKey: String { "ia.origins." + digest }
     func forgetOrigins() {
         originGrants.removeAll()
+        access.sites.removeAll()
         UserDefaults.standard.removeObject(forKey:originKey)
     }
     func rememberOrigin(_ item: AccessRequest) {
         guard item.isOrigin, request?.id == item.id, online, remembersData, originGrants.count < 64 else { return }
         originGrants.insert(item.key)
+        access.sites.insert(item.key)
         UserDefaults.standard.set(Array(originGrants),forKey:originKey)
         finishAccess(item,"")
     }
@@ -121,14 +153,15 @@ extension Playback {
             guard online, item.value.utf8.count <= 267,
                   item.value.range(of:"^(https|wss)://[a-z0-9.-]+[.][a-z][a-z0-9-]*(:[0-9]{1,5})?$",options:.regularExpression) != nil
             else { finishAccess(item,nil); return }
-            if remembersData && originGrants.contains(item.key) { finishAccess(item,"") }
+            if access.sites.contains(item.key) { finishAccess(item,"") }
+            else if !access.askOthers { finishAccess(item,nil) }
             return
         }
         if (!remembersData && item.operation.hasPrefix("storage.")) || blocked.contains(item.operation) ||
             (item.operation == "file.download" && item.download == nil) ||
             (item.operation == "network.get" && AccessURL.parse(item.value) == nil) ||
             (item.operation == "video.embed" && VideoTarget(item.value) == nil) { finishAccess(item,nil); return }
-        if item.operation == "video.embed", remembersData, videoGrants.contains(item.value) {
+        if item.operation == "video.embed", access.useSaved, remembersData, videoGrants.contains(item.value) {
             showVideo(item,remember:false)
         }
     }
@@ -257,9 +290,9 @@ struct AccessControls: View {
                         Button("Unblock · " + (AccessRequest.labels[key] ?? key)) { playback.blocked.remove(key) }
                     }
                     if web {
-                        Label(playback.online ? "Ask before connecting" : "Offline",systemImage:"globe")
+                        Label(playback.online ? "Website access enabled" : "Offline",systemImage:"globe")
                         Text("Restarting ends this session and discards unsaved work.").font(.caption)
-                        Button(playback.online ? "Restart offline" : "Restart and ask for websites") {
+                        Button(playback.online ? "Restart offline" : "Review website access…") {
                             managing = false
                             restart(!playback.online)
                         }

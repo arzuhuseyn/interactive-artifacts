@@ -159,3 +159,73 @@ pub fn asset(path: &str) -> bool {
         )
     )
 }
+
+// Best-effort review hints for existing archives. Neither these strings nor
+// manifest declarations authorize access. Keep runtime checks for computed calls.
+pub fn access_hints(files: &crate::reader::Payload) -> BTreeSet<&'static str> {
+    let mut hints = BTreeSet::new();
+    for (name, bytes) in files {
+        if !matches!(
+            name.rsplit('.')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase()
+                .as_str(),
+            "html" | "htm" | "js" | "mjs" | "json"
+        ) {
+            continue;
+        }
+        let Ok(source) = std::str::from_utf8(bytes) else {
+            continue;
+        };
+        let text = source.to_ascii_lowercase();
+        for operation in [
+            "clipboard.read",
+            "clipboard.write",
+            "file.open",
+            "file.save",
+            "camera.photo",
+            "microphone.clip",
+            "video.embed",
+            "network.get",
+            "storage.read",
+            "storage.write",
+            "file.pick",
+            "file.download",
+        ] {
+            if text.contains(operation) {
+                hints.insert(operation);
+            }
+        }
+        if text.contains("localstorage") || text.contains("indexeddb") {
+            hints.insert("browser.storage");
+        }
+        if text.contains("data-ia-video")
+            || text.contains("youtube.com/embed/")
+            || text.contains("youtube-nocookie.com/embed/")
+            || text.contains("player.vimeo.com/video/")
+        {
+            hints.insert("video.embed");
+        }
+        if text.contains(".download") || text.contains(" download") {
+            hints.insert("file.download");
+        }
+        for tag in text.split("<input").skip(1) {
+            let input = tag.split('>').next().unwrap_or("");
+            if !input.contains("file") {
+                continue;
+            }
+            if input.contains("capture") && input.contains("image/") {
+                hints.insert("camera.photo");
+            } else if input.contains("capture") && input.contains("audio/") {
+                hints.insert("microphone.clip");
+            } else {
+                hints.insert("file.pick");
+            }
+        }
+        if text.contains("getusermedia") {
+            hints.insert("media.live");
+        }
+    }
+    hints
+}

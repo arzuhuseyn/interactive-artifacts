@@ -34,6 +34,10 @@ body.expanded{overflow:hidden}
 #video p{margin:14px 0;overflow-wrap:anywhere}
 #destination{font:14px monospace}
 #stream iframe{background:black;aspect-ratio:16/9;height:auto;max-height:70dvh;margin-top:16px}
+#permissions{padding:18px;border-radius:16px;background:#f4f1ff;line-height:1.55;overflow-wrap:anywhere}
+#permissions p{margin:8px 0}
+#permissions label{display:block;margin-top:8px;cursor:pointer}
+#permissions input{accent-color:#624aea}
 #sites{border:1px solid #d6d3e2;border-radius:16px;padding:18px;margin-block:18px;min-width:0}
 #sites legend{font-weight:600}
 #siteList{max-height:210px;overflow:auto}

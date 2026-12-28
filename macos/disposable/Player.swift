@@ -96,8 +96,7 @@ struct PlayerView: View {
             gallery.refresh(gallery.page)
         } else {
             stop()
-            if let current = documents.current { playback.start(current, remember: playback.remembersData) }
-            paused = false
+            if let current = documents.current { documents.pending = current }
             resetID = UUID()
         }
     }
@@ -114,14 +113,14 @@ struct PlayerView: View {
     }
 
     private func review(_ snapshot: SceneSnapshot) -> some View {
-        ReviewScene(snapshot: snapshot, cancel: documents.cancel) { remember, online in
+        ReviewScene(snapshot: snapshot, cancel: documents.cancel) { remember, policy in
             guard documents.pending?.id == snapshot.id else { return }
             paused = false
             showInfo = false
             resetID = UUID()
             gallery.cancel()
             documents.approve(snapshot)
-            playback.start(snapshot, remember: remember, online: online)
+            playback.start(snapshot, remember:remember, online:policy.online, policy:policy)
         }
         .onAppear {
             FileHandle.standardError.write(Data("IA Player: verified document review presented\n".utf8))
@@ -275,11 +274,12 @@ struct PlayerView: View {
                 }.background(.white.opacity(0.09),in:Capsule()).disabled(!playback.ready)
                 AccessControls(playback:playback,managing:$managing,web:snapshot.scene.document.profile == "web",restart:{ online in
                     guard documents.current?.id == snapshot.id else { return }
-                    playback.start(snapshot,remember:playback.remembersData,online:online)
+                    if online { documents.pending = snapshot }
+                    else { playback.start(snapshot,remember:playback.remembersData,policy:PlaybackAccess(blocked:playback.blocked)) }
                 }) {
                     guard documents.current?.id == snapshot.id else { return }
                     playback.clearData()
-                    playback.start(snapshot, reset: true, online:playback.online)
+                    playback.start(snapshot, reset:true, online:playback.online, policy:PlaybackAccess(askOthers:playback.online,blocked:playback.blocked))
                 }
                 Button { pinned.toggle() } label: {
                     Label(pinned ? "Auto-Hide Controls" : "Keep Controls Visible",systemImage:pinned ? "pin.fill" : "pin")
