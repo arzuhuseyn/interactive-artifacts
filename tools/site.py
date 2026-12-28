@@ -73,7 +73,29 @@ def docs(out):
 <div><h1 class="sr">Developer guide</h1>{''.join(sections)}</div></main>
 <footer>IA contributors · MIT <a href="#start">Back to start ↑</a></footer></body></html>''')
 
+def feature(out):
+    # Only the reviewed homepage example is built into this scripts-only frame.
+    src=root/'examples/unfinished'
+    with ZipFile(root/'examples/unfinished.ia') as package:
+        for name in ('index.html','main.js','style.css'):
+            if package.read(name)!=(src/name).read_bytes():
+                raise ValueError(f'Update unfinished.ia to match {name}')
+    html=(src/'index.html').read_text()
+    script=(src/'main.js').read_text()
+    css=(src/'style.css').read_text()+'\n'+(root/'site/feature.css').read_text()
+    if '</script' in script.lower() or '</style' in css.lower():
+        raise ValueError('Unsafe inline asset')
+    def digest(text):
+        return base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
+    policy=(f"default-src 'none'; script-src 'sha256-{digest(script)}'; "
+            f"style-src 'sha256-{digest(css)}'; base-uri 'none'; form-action 'none'")
+    html=html.replace('<title>',f'<meta http-equiv="Content-Security-Policy" content="{policy}"><title>')
+    html=html.replace('<link rel="stylesheet" href="style.css">',f'<style>{css}</style>')
+    html=html.replace('<script defer src="main.js"></script>','')
+    (out/'afterimage.html').write_text(html.replace('</body>',f'<script>{script}</script></body>'))
+
 def assemble(out):
+    feature(out)
     for name in ('index.html','mark.png','print-run.ia','site.js','style.css','player.css','player.html','player.js',
                  'verify.js','developers.css','developers.js'):
         shutil.copyfile(root/'site'/name,out/name)

@@ -5,6 +5,10 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const model = JSON.parse(execFileSync("unzip", ["-p","site/print-run.ia","values.json"]));
 const html = readFileSync("site/index.html", "utf8");
+const hero = html.split('<div class="showcase">')[0];
+assert.match(hero, /<iframe [^>]*sandbox="allow-scripts" src="afterimage.html">/);
+assert.match(hero, /href="gallery\/unfinished\.ia" download/);
+assert.match(hero, /href="player\.html\?example=unfinished"/);
 const fields = [...html.matchAll(/<input [^>]+min="(\d+)" max="(\d+)" value="(\d+)"/g)];
 assert.equal(fields.length, 2);
 const inputs = fields.map(([, min, max, initial], index) => {
