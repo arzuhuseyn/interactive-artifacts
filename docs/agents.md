@@ -9,8 +9,8 @@ An agent that can write files and run Python 3 can package the result in its own
 ## Instructions for the agent
 
 1. Build the requested interactive experience with real controls and responsive layout. Start with one UTF-8 index.html containing inline CSS and JavaScript. Avoid CDNs and remote dependencies. For persistence, use localStorage and handle unavailable storage. Never embed credentials or personal data the user did not ask to share.
-2. When file tools are available, return a real .ia attachment or a link to the generated file. Do not rename plain HTML to .ia, invent hashes, or ask the user to install a toolchain. If file tools are unavailable, return the full HTML and the browser packager link.
-3. For an unsigned IA 0.4 web artifact, use a standard ZIP with stored regular files. Include manifest.json at the root and the payload files at their declared paths. Compute SHA-256 on the exact bytes you write. Use an empty origins list for self-contained experiences. Permissions are requests and playback requires user approval.
+2. Package the artifact in your workspace and return the .ia file as an attachment or download link. If you cannot create or attach files, return the complete HTML in one code block and link to the [browser packager](https://iafiles.com/#package-html).
+3. For an unsigned IA 0.4 web artifact, use a standard ZIP with stored regular files. Include manifest.json at the root and the payload files at their declared paths. Compute each file’s SHA-256 digest from the exact bytes you package and store it as lowercase hexadecimal in the manifest. Use an empty origins list for self-contained experiences. Permissions are requests and playback requires user approval.
 4. Save index.html in your workspace and adapt the title, description and filename below. This example uses only the Python standard library. Explicitly list any other payloads such as styles.css, page.html or images/photo.png. Never zip the whole workspace.
 
 ```python
