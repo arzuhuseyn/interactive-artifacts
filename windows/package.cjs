@@ -16,6 +16,7 @@ for(const name of ['iactl.exe','ia-reader.exe'])
   fs.copyFileSync(path.join(bin,name),path.join(resources,'helpers',name));
 for(const file of ['main.cjs','storage.cjs','package.cjs','limits.cjs','range.cjs','reviewed.json'])
   fs.copyFileSync(path.join(root,'chromium',file),path.join(app,file));
+fs.copyFileSync(path.join(__dirname,'cleanup.cjs'),path.join(app,'cleanup.cjs'));
 fs.copyFileSync(path.join(__dirname,'player.cjs'),path.join(app,'windows.cjs'));
 fs.copyFileSync(path.join(root,'site/mark.png'),path.join(app,'mark.png'));
 fs.copyFileSync(path.join(__dirname,'register.ps1'),path.join(out,'register.ps1'));

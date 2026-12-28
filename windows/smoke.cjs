@@ -46,11 +46,18 @@ try {
       });
     });
     require('./main.cjs');
+    require('node:fs').writeFileSync(require('node:path').join(__dirname,'session.txt'),app.getPath('userData'));
   `);
   const result=spawnSync(path.join(dir,'IA Player.exe'),[path.resolve('examples/bloom.ia')],{timeout:30000});
   const log=path.join(app,'failure.log');
   if(fs.existsSync(log)) console.error(fs.readFileSync(log,'utf8'));
   if(result.error) throw result.error;
   assert.equal(result.status,0,result.stderr?.toString());
-  console.log('PASS Windows review before sandboxed playback and outbound denial');
+  const scratch=fs.readFileSync(path.join(app,'session.txt'),'utf8');
+  assert.match(path.basename(scratch),/^ia-session-[a-zA-Z0-9]{6}$/);
+  const deadline=Date.now()+10000;
+  const wait=new Int32Array(new SharedArrayBuffer(4));
+  while(fs.existsSync(scratch) && Date.now()<deadline) Atomics.wait(wait,0,0,100);
+  assert.ok(!fs.existsSync(scratch),'Temporary profile still present after exit');
+  console.log('PASS Windows review, sandboxed playback, outbound denial and profile cleanup');
 } finally {fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});}

@@ -96,8 +96,18 @@ module.exports=async function(open,phase){
   console.log('PASS Gust, Bloom and Solar System '+phase);
 
   const example=name=>verifiedAssets(fs.readFileSync(path.join(process.resourcesPath,name+'.ia')));
+  // Electron otherwise drops renderer exceptions from executeJavaScript.
+  const interact=async (item,script)=>{
+    const view=item.window.webContents;
+    const result=await view.executeJavaScript(`(()=>{
+      try { return {value:${script}}; }
+      catch(error) { return {failure:String(error.stack || error)}; }
+    })()`);
+    if(result.failure) throw Error(view.getURL()+' '+result.failure);
+    return result.value;
+  };
   const island=await open('night-shift',example('night-shift'),null,mode);
-  const cityState=await island.window.webContents.executeJavaScript(`(()=>{
+  const cityState=await interact(island,`(()=>{
     if(${writing}){
       selected=40;
       build();
@@ -111,7 +121,7 @@ module.exports=async function(open,phase){
   assert.deepEqual(cityState,[12,1,1]);
   island.window.destroy();
   const race=await open('slipstream',example('slipstream'),null,mode);
-  const record=await race.window.webContents.executeJavaScript(`(()=>{
+  const record=await interact(race,`(()=>{
     if(${writing}){
       document.querySelector('#go').click();
       for(let i=0;i<240;i++)advance(.01);
@@ -134,7 +144,8 @@ module.exports=async function(open,phase){
   race.window.destroy();
   if(writing){
     const pond=await open('koi',example('koi'),null,'private');
-    const eaten=await pond.window.webContents.executeJavaScript(`(()=>{
+    const eaten=await interact(pond,`(()=>{
+      if(paused)document.querySelector('#pause').click();
       feed(W/2,H/2);
       for(let i=0;i<360;i++){
         t+=1/60;

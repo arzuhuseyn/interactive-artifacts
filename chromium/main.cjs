@@ -19,7 +19,17 @@ if ((!windowsPlayer && !process.mas) || app.getAppPath() !== path.join(process.r
   process.exit(1);
 }
 const scratch = fs.mkdtempSync(path.join(app.getPath('temp'), 'ia-session-'));
-app.on('quit', () => fs.rmSync(scratch, { recursive:true, force:true }));
+app.once('quit', () => {
+  if (!windowsPlayer) return fs.rmSync(scratch, {recursive:true, force:true});
+  // Chromium holds Windows profile locks beyond the quit event.
+  const worker = require('node:child_process').spawn(process.execPath,
+    [path.join(__dirname,'cleanup.cjs'),String(process.pid),scratch], {
+      detached:true, windowsHide:true, stdio:'ignore',
+      env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}
+    });
+  worker.on('error',error=>console.error('Session cleanup unavailable',error.code));
+  worker.unref();
+});
 app.setPath('userData', scratch);
 app.setPath('sessionData', scratch);
 app.enableSandbox();
