@@ -1,4 +1,5 @@
 """Check the distributed HTML as it appears to a crawler without JavaScript."""
+import hashlib
 import json
 from html.parser import HTMLParser
 from pathlib import Path
@@ -35,6 +36,11 @@ class Head(HTMLParser):
 
 
 site = Path('.build/site')
+homepage = (site/'index.html').read_text()
+for asset in ('style.css', 'site.js', 'create.js'):
+    version = hashlib.sha256((site/asset).read_bytes()).hexdigest()[:16]
+    assert f'"{asset}?v={version}"' in homepage, asset
+    assert f'"{asset}"' not in homepage, asset
 base = 'https://iafiles.com/'
 assert 'Sitemap: '+base+'sitemap.xml' in (site/'robots.txt').read_text()
 manifest = json.loads((site/'site.webmanifest').read_text())

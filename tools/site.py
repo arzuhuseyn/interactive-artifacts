@@ -138,6 +138,13 @@ def assemble(out):
         shutil.copyfile(screenshot,out/'gallery'/screenshot.name)
     docs(out)
     site_metadata.publish(out, examples)
+    # A cached pre-redesign stylesheet must never style a new homepage.
+    homepage = out/'index.html'
+    html = homepage.read_text()
+    for name in ('style.css', 'site.js', 'create.js'):
+        version = hashlib.sha256((out/name).read_bytes()).hexdigest()[:16]
+        html = html.replace(f'"{name}"', f'"{name}?v={version}"')
+    homepage.write_text(html)
     (out/'RUST-NOTICES.txt').write_text(collect('wasm32-unknown-unknown',['ia-web-reader']))
     for file in out.glob('*.html'):
         for link in re.findall(r'(?:href|src)="([^"]+)"',file.read_text()):
