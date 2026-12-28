@@ -1,5 +1,7 @@
 # IA Author · local MCP server
 
+For a one-off file, [use an agent without local setup](../docs/agents.md). The optional server below adds repeatable local authoring tools.
+
 From the repository root, install Rust, Cargo, Make and Node 22.12+ with npm. Then run
 
 ```sh

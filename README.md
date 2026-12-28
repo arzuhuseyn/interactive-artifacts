@@ -35,6 +35,12 @@ Package HTML, CSS, JavaScript and media into a single portable <code>.ia</code> 
 
 ## Start here
 
+### Ask an agent to build a file
+
+[Copy a prompt](https://iafiles.com/#agents) or use the [standalone recipe](docs/agents.md). No local setup is required. An agent with file tools can return a downloadable .ia file. For a text-only chat, paste the complete HTML into the [browser packager](https://iafiles.com/#package-html).
+
+> Build an interactive weekly meal planner with an editable grocery list. Follow https://iafiles.com/llms.txt and return a downloadable .ia file. If you cannot attach files, return one complete HTML page.
+
 ### IA Player 0.4.0 Beta 2
 
 | Download | Requirements | Signing |

@@ -224,6 +224,7 @@ test-site: site cli
 	node tools/test_site.cjs
 	node tools/test_web_reader.cjs
 	$(PY) tools/test_web_projects.py
+	$(PY) tools/test_agents.py
 
 .PHONY: beta-app beta-dmg
 beta-app:

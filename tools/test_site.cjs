@@ -17,7 +17,7 @@ const inputs = fields.map(([, min, max, initial], index) => {
   return {value:initial, defaultValue:initial, nextElementSibling:{}, addEventListener(name, fn){this[name]=fn;}};
 });
 const ctx = new Proxy({}, {get: () => () => {}});
-const nodes = {canvas:{getContext:()=>ctx}, button:{}, output:{}, "#values":{}};
+const nodes = {canvas:{getContext:()=>ctx}, "#reset":{}, output:{}, "#values":{}};
 const document = {querySelectorAll:()=>inputs, querySelector:key=>nodes[key]};
 vm.runInNewContext(readFileSync("site/site.js","utf8"), {document});
 assert.deepEqual(JSON.parse(nodes["#values"].textContent), model);
@@ -28,7 +28,7 @@ assert.equal(nodes.output.value,50);
 inputs[1].value=12;
 inputs[1].input();
 assert.equal(nodes.output.value,60);
-nodes.button.onclick();
+nodes["#reset"].onclick();
 assert.equal(nodes.output.value,40);
 console.log("PASS site controls, values, calculation and reset");
 const target=vm.runInNewContext(readFileSync('site/video.js','utf8')+';videoTarget');

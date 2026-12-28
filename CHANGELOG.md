@@ -2,6 +2,10 @@
 
 Every Player release, including a beta, has a dated entry here. Player releases and the IA file format have separate version histories. See the [format specification](spec/format.md) for compatibility.
 
+**Unreleased · Authoring**
+
+- Generate a self-contained prompt for an AI agent or package a single HTML page as a verified .ia file in the browser. The standalone IA Creator also works offline.
+
 ## 0.4.0-beta.2 — 2026-12-28
 
 [Download Beta 2 and checksums](https://github.com/arzuhuseyn/interactive-artifacts/releases/tag/v0.4.0-beta.2)

@@ -1,4 +1,5 @@
 """Assemble the static site from explicitly selected public sources."""
+from creator import bundle
 import base64
 import hashlib
 from html import escape
@@ -18,6 +19,7 @@ build=root/'.build'
 build.mkdir(exist_ok=True)
 pages={
     'docs/getting-started.md':('start','Quickstart'),
+    'docs/agents.md':('agents','Create with AI'),
     'CHANGELOG.md':('changelog','Changelog'),
     'docs/web.md':('web','Package a website'),
     'docs/browser.md':('browser','Web Player'),
@@ -99,7 +101,8 @@ def feature(out):
 
 def assemble(out):
     feature(out)
-    for name in ('index.html','mark.png','print-run.ia','site.js','style.css','player.css','player.html','player.js',
+    shutil.copyfile(root/"docs/agents.md",out/"llms.txt")
+    for name in ('index.html','create.js','pack.js','mark.png','print-run.ia','site.js','style.css','player.css','player.html','player.js',
                  'verify.js','video.js','video.html','stream.js','developers.css','developers.js'):
         shutil.copyfile(root/'site'/name,out/name)
     shutil.copyfile(root/'target/wasm32-unknown-unknown/release/ia_web_reader.wasm',out/'reader.wasm')
@@ -155,3 +158,5 @@ with tempfile.TemporaryDirectory(dir=build) as temp:
     stage.rename(dest)
     (Path(temp)/'site.zip').replace(build/'ia-site.zip')
     print('Built',dest)
+
+bundle(build/'site', build/'IA-Creator.html')

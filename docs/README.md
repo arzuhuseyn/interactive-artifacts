@@ -17,6 +17,8 @@ Only run code you trust. See [security boundaries](../SECURITY.md), [permissions
 
 ## Create and share
 
+- [Ask an AI agent](agents.md) to create a file without installing development tools.
+
 - [Quickstart](getting-started.md) walks through a complete counter project.
 - [Saving progress](state.md) explains private playback and storage across signed updates.
 - [SDK reference](sdk.md) covers the Node authoring library and optional browser bridge.

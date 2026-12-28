@@ -44,6 +44,41 @@ async function run(){
         if(width===1280||width===375)await page.screenshot({path:'.build/web-'+width+'-'+(path.slice(1)||'home')+'.png'});
       }
     }
+    for(const offline of [false,true]){
+      const creator=await browser.newPage({viewport:{width:375,height:800}});
+      await creator.context().setOffline(offline);
+      await creator.addInitScript(disabled=>Object.defineProperty(navigator,'clipboard',{value:{
+        writeText:async text=>{if(disabled)throw Error();window.promptCopy=text}
+      }}),offline);
+      creator.setDefaultTimeout(5000);
+      creator.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))});
+      await creator.goto((offline?require('node:url').pathToFileURL(path.resolve('.build/IA-Creator.html')).href:base+'/')+'#package-html');
+      await creator.fill('#idea','Make a café menu');
+      await creator.click('#copy-idea');
+      const prompt=await creator.evaluate(()=>window.promptCopy||document.querySelector('#prompt-text').value);
+      assert(prompt.includes('café menu')&&prompt.includes('manifest.json')&&prompt.includes('SHA-256'));
+      assert(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      const html='<!doctype html><title>Café</title><script>window.executed=true</script>';
+      if(offline){
+        await creator.setInputFiles('#html-file',{name:'Menu.html',mimeType:'text/html',buffer:Buffer.from(html)});
+        await creator.waitForFunction(()=>document.querySelector('#html-source').value.length>0);
+      }else{
+        await creator.fill('#artifact-title','Menu');
+        await creator.fill('#html-source','```html\n'+html+'\n```');
+      }
+      await creator.click('#make-file');
+      await creator.waitForSelector('#download-ia');
+      const [download]=await Promise.all([creator.waitForEvent('download'),creator.click('#download-ia')]);
+      assert.equal(download.suggestedFilename(),'menu.ia');
+      assert(!await creator.evaluate(()=>window.executed));
+      await creator.fill('#html-source','bad');
+      assert(await creator.isHidden('#download-ia'));
+      await creator.click('#make-file');
+      assert.match(await creator.textContent('#pack-status'),/HTML/);
+      await creator.close();
+    }
+    console.log('PASS AI prompt, HTML conversion and verified download on site and offline');
+    if(process.argv.includes('--author-only'))return;
     await page.locator('#file').setInputFiles({name:'invalid.ia',mimeType:'application/octet-stream',buffer:Buffer.from('bad')});
     await page.locator('#status').filter({hasText:'Cannot open'}).waitFor();
     assert.equal(page.frames().length,1);

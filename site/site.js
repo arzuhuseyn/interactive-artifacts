@@ -1,4 +1,4 @@
-const inputs = [...document.querySelectorAll("input")];
+const inputs = [...document.querySelectorAll("input[type=range]")];
 const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
 function draw() {
@@ -26,7 +26,7 @@ function draw() {
   }
 }
 inputs.forEach(el => el.addEventListener("input", draw));
-document.querySelector("button").onclick = () => {
+document.querySelector("#reset").onclick = () => {
   inputs.forEach(el => el.value = el.defaultValue);
   draw();
 };

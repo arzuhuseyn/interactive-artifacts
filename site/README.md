@@ -34,3 +34,5 @@ The 1200 × 630 PNG cards in `site/social` are checked in. To refresh them after
 ## Release documentation
 
 The [changelog](../CHANGELOG.md) renders at [Developer guide → Changelog](https://iafiles.com/developers.html#changelog). Every release requires a dated entry, updated installer and checksum links, and a passing `python3 tools/check_changelog.py`. The site build and both CI platforms enforce the version check.
+
+The site build also writes `.build/IA-Creator.html` outside the public directory. Open it directly to generate prompts or verify and package one self-contained HTML page offline.
