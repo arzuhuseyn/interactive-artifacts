@@ -1,4 +1,4 @@
-IA Player for Mac · Beta 1
+IA Player for Mac · Beta 2
 Apple Silicon · macOS 15 or later
 
 This beta is signed ad hoc. It has no Developer ID signature and Apple has

@@ -7,7 +7,19 @@ struct PlaybackAccess {
     var askOthers = false
     var useSaved = false
     var blocked = Set<String>()
-    var online: Bool { askOthers || !sites.isEmpty }
+    var youtubeMedia = false
+    var youtubeSupport = false
+    var online: Bool { askOthers || !sites.isEmpty || youtubeMedia }
+
+    static func offersYouTube(_ origins: [String]) -> Bool {
+        origins.contains("https://www.youtube-nocookie.com") || origins.contains("https://www.youtube.com")
+    }
+
+    func allows(_ operation: String, _ origin: String) -> Bool {
+        if sites.contains(operation + " " + origin) { return true }
+        return youtubeMedia && operation == "origin.data" &&
+            origin.range(of:"^https://[a-z0-9][a-z0-9-]*[.]googlevideo[.]com$",options:.regularExpression) != nil
+    }
 
     static func native(_ document: SceneModel.Document) -> [String] {
         (document.accessHints ?? []).filter {
@@ -16,18 +28,73 @@ struct PlaybackAccess {
         }
     }
 
+    static func declaredSites(_ origins: [String]) -> Set<String> {
+        Set(origins.flatMap { origin in
+            origin.hasPrefix("https://") ? ["origin.data " + origin, "origin.code " + origin] : ["origin.data " + origin]
+        })
+    }
+
     func forSession(_ snapshot: SceneSnapshot, remember: Bool) -> Self {
         var result = self
         let origins = snapshot.scene.document.origins ?? []
-        let declared = Set(origins.flatMap { origin in
-            origin.hasPrefix("https://") ? ["origin.data " + origin, "origin.code " + origin] : ["origin.data " + origin]
-        })
-        result.sites.formIntersection(declared)
+        result.sites.formIntersection(Self.declaredSites(origins))
+        result.youtubeMedia = youtubeMedia && Self.offersYouTube(origins)
+        result.youtubeSupport = youtubeSupport && Self.offersYouTube(origins)
         result.useSaved = remember && useSaved
         if result.useSaved {
             result.sites.formUnion(UserDefaults.standard.stringArray(forKey:"ia.origins." + snapshot.packageID) ?? [])
         }
         return result
+    }
+}
+
+// Save only explicit review selections, never the expanded session grants.
+struct ReviewSelections: Codable, Equatable {
+    var sites: Set<String>
+    var askOthers: Bool
+    var useSaved: Bool
+    var requested: Set<String>
+    var autoPlay: Bool? = nil
+    var youtubeMedia: Bool? = nil
+    var youtubeSupport: Bool? = nil
+
+    static let empty = Self(sites:[], askOthers:false, useSaved:false, requested:[])
+
+    static func all(_ doc: SceneModel.Document, remember: Bool, hasSaved: Bool) -> Self {
+        let connected = doc.profile == "web"
+        let origins = connected ? doc.origins ?? [] : []
+        let native = PlaybackAccess.native(doc).filter { remember || !$0.hasPrefix("storage.") }
+        return Self(sites:PlaybackAccess.declaredSites(origins), askOthers:false,
+                    useSaved:remember && (connected || hasSaved), requested:Set(native),
+                    youtubeMedia:PlaybackAccess.offersYouTube(origins),
+                    youtubeSupport:PlaybackAccess.offersYouTube(origins))
+    }
+
+    var policy: PlaybackAccess {
+        PlaybackAccess(sites:sites, askOthers:askOthers, useSaved:useSaved,
+                       youtubeMedia:youtubeMedia == true, youtubeSupport:youtubeSupport == true)
+    }
+
+    static func initial(_ digest: String, remember: Bool, defaults: UserDefaults = .standard) -> Self {
+        remember ? load(digest,defaults:defaults) ?? .empty : .empty
+    }
+
+    func confirm(for digest: String, remember: Bool, retain: Bool, defaults: UserDefaults = .standard) {
+        guard remember else { return }
+        Self.store(retain ? self : nil,for:digest,defaults:defaults)
+    }
+
+    private static func key(_ digest: String) -> String { "ia.review.v1." + digest }
+    static func load(_ digest: String, defaults: UserDefaults = .standard) -> Self? {
+        guard let data = defaults.data(forKey:key(digest)) else { return nil }
+        return try? JSONDecoder().decode(Self.self,from:data)
+    }
+    static func store(_ value: Self?, for digest: String, defaults: UserDefaults = .standard) {
+        guard let value, let data = try? JSONEncoder().encode(value) else {
+            defaults.removeObject(forKey:key(digest))
+            return
+        }
+        defaults.set(data,forKey:key(digest))
     }
 }
 
@@ -73,8 +140,11 @@ struct AccessRequest: Identifiable {
 extension Playback {
     var originKey: String { "ia.origins." + digest }
     func forgetOrigins() {
+        ReviewSelections.store(nil,for:digest)
         originGrants.removeAll()
         access.sites.removeAll()
+        access.youtubeMedia = false
+        access.youtubeSupport = false
         UserDefaults.standard.removeObject(forKey:originKey)
     }
     func rememberOrigin(_ item: AccessRequest) {
@@ -144,19 +214,18 @@ extension Playback {
             return
         }
         guard !digest.isEmpty, let item = AccessRequest(message) else { return }
-        guard request == nil else {
-            send(["type":"permissionResult","token":item.id,"ok":false,"value":""])
-            return
-        }
-        request = item
+        // Resolve approved and blocked sites without presenting a transient sheet.
         if item.isOrigin {
             guard online, item.value.utf8.count <= 267,
                   item.value.range(of:"^(https|wss)://[a-z0-9.-]+[.][a-z][a-z0-9-]*(:[0-9]{1,5})?$",options:.regularExpression) != nil
-            else { finishAccess(item,nil); return }
-            if access.sites.contains(item.key) { finishAccess(item,"") }
-            else if !access.askOthers { finishAccess(item,nil) }
+            else { replyAccess(item,nil); return }
+            if access.allows(item.operation,item.value) { replyAccess(item,"") }
+            else if access.askOthers && request == nil { request = item }
+            else { replyAccess(item,nil) }
             return
         }
+        guard request == nil else { replyAccess(item,nil); return }
+        request = item
         if (!remembersData && item.operation.hasPrefix("storage.")) || blocked.contains(item.operation) ||
             (item.operation == "file.download" && item.download == nil) ||
             (item.operation == "network.get" && AccessURL.parse(item.value) == nil) ||
@@ -168,6 +237,9 @@ extension Playback {
     func finishAccess(_ item: AccessRequest, _ result: String?) {
         guard request?.id == item.id else { return }
         cancelAccess()
+        replyAccess(item,result)
+    }
+    private func replyAccess(_ item: AccessRequest, _ result: String?) {
         send(["type":"permissionResult","token":item.id,"ok":result != nil,"value":result ?? ""])
     }
     func approve(_ item: AccessRequest) {
@@ -278,6 +350,7 @@ struct AccessControls: View {
     let web: Bool
     let restart: (Bool) -> Void
     let reset: () -> Void
+    @State private var showBackups = false
     @State private var confirmingReset = false
     var body: some View {
         Button { managing.toggle() } label: { Label("Access", systemImage:"lock.shield") }
@@ -296,8 +369,11 @@ struct AccessControls: View {
                             managing = false
                             restart(!playback.online)
                         }
-                        if !playback.originGrants.isEmpty {
-                            Button("Forget website permissions and restart offline") {
+                        if playback.online {
+                            Button("Review permissions…") { managing = false; restart(true) }
+                        }
+                        if !playback.originGrants.isEmpty || ReviewSelections.load(playback.digest) != nil {
+                            Button("Forget review choices and website permissions, then restart offline") {
                                 managing = false
                                 playback.forgetOrigins()
                                 restart(false)
@@ -311,6 +387,10 @@ struct AccessControls: View {
                     Label(playback.remembersData ? "Remembering data on this Mac" : "Private session",
                           systemImage: playback.remembersData ? "internaldrive" : "eye.slash")
                     if playback.remembersData {
+                        Button("Backup and recovery…") {
+                            managing = false
+                            showBackups = true
+                        }.disabled(!playback.ready)
                         Button("Clear saved data…", role: .destructive) { confirmingReset = true }
                             .confirmationDialog("Clear saved data and restart?", isPresented: $confirmingReset) {
                                 Button("Clear and Restart", role: .destructive) {
@@ -319,12 +399,15 @@ struct AccessControls: View {
                                 }
                                 Button("Cancel", role: .cancel) {}
                             } message: {
-                                Text("This clears the current playback mode’s browser data, including copies and signed updates sharing it, and removes remembered permissions for this file. The .ia file stays unchanged.")
+                                Text("This clears the current playback mode’s browser data and local recovery points, including copies and signed updates sharing it, and removes remembered permissions for this file. The .ia file stays unchanged.")
                             }
                     } else {
                         Text("Browser data will be discarded when you close the artifact.").font(.caption)
                     }
                 }.padding(20).frame(width:350)
+            }
+            .sheet(isPresented:$showBackups) {
+                BackupsView(playback:playback,model:playback.backups)
             }
             .sheet(item: Binding(get:{ playback.request },set:{ _ in })) { item in
                 VStack(alignment:.leading,spacing:16) {

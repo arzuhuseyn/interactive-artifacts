@@ -115,10 +115,38 @@ struct ReviewScene: View {
     let snapshot: SceneSnapshot
     let cancel: () -> Void
     let approve: (Bool, PlaybackAccess) -> Void
-    @State private var choices = PlaybackAccess()
-    @State private var requested = Set<String>()
+    let canAutoPlay: Bool
+    @State private var selectionState: ReviewSelections
     @State private var remember = true
     @State private var details = false
+    @State private var retainSelections = true
+
+    init(snapshot: SceneSnapshot, cancel: @escaping () -> Void,
+         approve: @escaping (Bool, PlaybackAccess) -> Void, canAutoPlay: Bool = false) {
+        self.snapshot = snapshot
+        self.cancel = cancel
+        self.approve = approve
+        self.canAutoPlay = canAutoPlay
+        _selectionState = State(initialValue:ReviewSelections.initial(snapshot.packageID,remember:snapshot.scene.web))
+    }
+
+    private var allChoices: ReviewSelections {
+        ReviewSelections.all(doc,remember:remember,hasSaved:!saved.isEmpty)
+    }
+
+    private var allChosen: Bool {
+        let all = allChoices
+        return selectionState.sites == all.sites && selectionState.requested == all.requested &&
+            selectionState.useSaved == all.useSaved &&
+            (selectionState.youtubeMedia == true) == (all.youtubeMedia == true) &&
+            (selectionState.youtubeSupport == true) == (all.youtubeSupport == true)
+    }
+
+    private func play() {
+        var policy = selectionState.policy
+        policy.blocked = Set(native).subtracting(selectionState.requested)
+        approve(snapshot.scene.web && remember,policy.forSession(snapshot,remember:remember))
+    }
 
     private var doc: SceneModel.Document { snapshot.scene.document }
     private var native: [String] { PlaybackAccess.native(doc) }
@@ -149,23 +177,30 @@ struct ReviewScene: View {
                         .fixedSize(horizontal:false,vertical:true)
                     HStack(spacing:18) {
                         Toggle(origin.hasPrefix("wss:") ? "WebSocket" : "Data and media",
-                               isOn:selection("origin.data " + origin,in:$choices.sites))
+                               isOn:selection("origin.data " + origin,in:$selectionState.sites))
                         if origin.hasPrefix("https:") {
-                            Toggle("Scripts, styles and frames",isOn:selection("origin.code " + origin,in:$choices.sites))
+                            Toggle("Scripts, styles and frames",isOn:selection("origin.code " + origin,in:$selectionState.sites))
                         }
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(12)
                     .background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
             }
         }
-        Toggle("Ask during playback for other website access",isOn:$choices.askOthers)
+        if PlaybackAccess.offersYouTube(origins) {
+            Toggle("Allow data and media on *.googlevideo.com",isOn:Binding(get:{ selectionState.youtubeMedia == true },set:{ selectionState.youtubeMedia = $0 }))
+            Text("YouTube rotates streaming hosts. This lets the artifact exchange data with these hosts without individual prompts.").font(.caption).fixedSize(horizontal:false,vertical:true)
+            Toggle("Allow YouTube playback verification",isOn:Binding(
+                get:{ selectionState.youtubeSupport == true },set:{ selectionState.youtubeSupport = $0 }))
+            Text("Embedded YouTube videos can load a verification script from www.google.com and send data to jnn-pa.googleapis.com. Blocking this can interrupt seeking.").font(.caption).fixedSize(horizontal:false,vertical:true)
+        }
+        Toggle("Ask during playback for other website access",isOn:$selectionState.askOthers)
         Text("Unselected connections are blocked unless you enable prompts or use saved approvals.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
     }
 
     @ViewBuilder private var privileges: some View {
-        if remember && !saved.isEmpty {
-            Toggle("Use saved approvals for this file",isOn:$choices.useSaved)
+        if remember && (!saved.isEmpty || doc.profile == "web") {
+            Toggle("Use saved approvals for this file",isOn:$selectionState.useSaved)
             ForEach(saved,id: \.self) { grant in
                 Text(verbatim:grant).font(.caption.monospaced()).fixedSize(horizontal:false,vertical:true)
             }
@@ -176,7 +211,7 @@ struct ReviewScene: View {
             Text("Select which requests to see. You'll confirm the action when used. Unchecked requests are blocked.")
                 .font(.callout).fixedSize(horizontal:false,vertical:true)
             ForEach(native,id: \.self) { key in
-                Toggle(AccessRequest.labels[key] ?? key,isOn:selection(key,in:$requested))
+                Toggle(AccessRequest.labels[key] ?? key,isOn:selection(key,in:$selectionState.requested))
                     .disabled(!remember && key.hasPrefix("storage."))
             }
         }
@@ -194,8 +229,20 @@ struct ReviewScene: View {
     var body: some View {
         let web = snapshot.scene.web
         VStack(alignment:.leading,spacing:14) {
-            Label(web ? "Review permissions" : "Review artifact",systemImage:"lock.shield")
-                .font(.headline).foregroundStyle(Palette.mint)
+            HStack {
+                Label(web ? "Review permissions" : "Review artifact",systemImage:"lock.shield")
+                    .font(.headline).foregroundStyle(Palette.mint)
+                Spacer()
+                if web && (doc.profile == "web" || !allChoices.requested.isEmpty || allChoices.useSaved) {
+                    Button(allChosen ? "Clear all" : "Choose all") {
+                        var next = allChosen ? ReviewSelections.empty : allChoices
+                        next.autoPlay = selectionState.autoPlay
+                        selectionState = next
+                    }
+                    .buttonStyle(PlayerButton(compact:true))
+                    .help("Select listed permissions only. Prompts for other websites stay off.")
+                }
+            }
             HStack(spacing:14) {
                 if let cover = ArtifactCover.galleryImage(snapshot.scene) {
                     Image(decorative:cover,scale:2).resizable().frame(width:96,height:60).clipShape(RoundedRectangle(cornerRadius:9))
@@ -211,6 +258,18 @@ struct ReviewScene: View {
                 VStack(alignment:.leading,spacing:12) {
                     if web {
                         Toggle("Remember data on this Mac",isOn:$remember).font(.headline)
+                            .onChange(of:remember) { _, enabled in
+                                selectionState = ReviewSelections.initial(snapshot.packageID,remember:enabled)
+                            }
+                        if remember {
+                            Toggle("Remember these choices for this exact file",isOn:$retainSelections)
+                            if retainSelections {
+                                Toggle("Play automatically next time with these permissions",isOn:Binding(get:{ selectionState.autoPlay == true },set:{ selectionState.autoPlay = $0 }))
+                                Text("Identical copies can start and contact allowed sites immediately. Change this in Access. Hold Shift when opening to review.").font(.caption).fixedSize(horizontal:false,vertical:true)
+                            }
+                            Text(retainSelections ? "Play saves checked and unchecked permissions for this exact file." : "Play once and forget previous selections.")
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                        }
                         Text(remember ? (doc.project.map { "Shared with signed updates of " + $0 } ?? "Identical copies can read saved progress.") : "Private session · Saved data and approvals stay untouched")
                             .font(.caption).foregroundStyle(.secondary)
                         privileges
@@ -227,11 +286,15 @@ struct ReviewScene: View {
                 Button("Cancel",action:cancel).keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(web ? "Play with these choices" : "Open interactive file") {
-                    var policy = choices
-                    policy.blocked = Set(native).subtracting(requested)
-                    approve(web && remember,policy.forSession(snapshot,remember:remember))
+                    selectionState.confirm(for:snapshot.packageID,remember:web && remember,retain:retainSelections)
+                    play()
                 }.buttonStyle(PlayerButton(primary:true))
             }
         }.buttonStyle(PlayerButton()).padding(24).frame(width:510)
+        .onAppear {
+            if web && canAutoPlay && selectionState.autoPlay == true && !NSEvent.modifierFlags.contains(.shift) {
+                play()
+            }
+        }
     }
 }

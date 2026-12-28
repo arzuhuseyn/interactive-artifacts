@@ -7,6 +7,8 @@ const { verifiedAssets } = require('./package.cjs');
 const attach = require('./surface.cjs');
 
 module.exports = function serve(open) {
+  const {supervise,limits,connectedLimits}=require('./limits.cjs');
+  const budget=process.argv.includes('--ia-connected') ? connectedLimits : limits;
   const quit = () => app.quit();
   // Only the signed launcher supplies the anonymous duplex socket on stdin.
   const channel=new net.Socket({fd:0,readable:true,writable:true});
@@ -22,7 +24,7 @@ module.exports = function serve(open) {
   }
   function handle(e,bytes) {
     if (e.type==='stop') { stop(); return; }
-    if (e.type!=='start') { current?.input(e); return; }
+    if (e.type!=='start') { current?.input(e,bytes); return; }
     stop();
     const pkg=verifiedAssets(bytes,e.digest);
     // open creates the new window synchronously, before awaiting navigation.
@@ -31,17 +33,23 @@ module.exports = function serve(open) {
     open('session',pkg,(window,valid,item)=>{
       session.window=window;
       session.input=attach(window,channel,e,valid,item);
-      session.cancel=require('./limits.cjs').supervise(window.webContents,reason=>{
+      session.cancel=supervise(window.webContents,reason=>{
         if (current!==session) return;
-        if (reason==='memory') return app.exit(1);
         const data=Buffer.from(JSON.stringify({type:'limit',reason}));
         const header=Buffer.alloc(12);
         header.writeUInt32LE(data.length,4);
         header.writeUInt32LE(e.id,8);
-        channel.write(Buffer.concat([header,data]));
+        const packet=Buffer.concat([header,data]);
+        if(reason==='memory'){
+          // Give the host a bounded chance to receive the reason before exit.
+          setTimeout(()=>app.exit(1),250).unref();
+          channel.write(packet,()=>app.exit(1));
+          return;
+        }
+        channel.write(packet);
         stop();
-      },undefined,item.waitingForAccess);
-    },e.storage || 'private').catch(error=>{ console.error(error); if (current===session) app.exit(1); });
+      },budget,item.waitingForAccess);
+    },e.storage || 'private',false,e.youtubeSupport===true).catch(error=>{ console.error(error); if (current===session) app.exit(1); });
   }
   const receive = require('./wire.cjs')(handle);
   channel.on('data',chunk=>{

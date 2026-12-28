@@ -6,6 +6,7 @@ const copyFrame = require('./texture.node');
 module.exports = function attach(window, channel, start, valid, item) {
   const view = window.webContents;
   const id = start.id;
+  const frameInput=process.argv.includes('--ia-connected') ? require('./frame-input.cjs')(view) : null;
   let busy = false, pendingTexture;
   const history = view.navigationHistory;
   let previous = '';
@@ -59,8 +60,14 @@ module.exports = function attach(window, channel, start, valid, item) {
     if (attempt<5) retry=setTimeout(()=>refresh(attempt+1),120*(attempt+1));
   }
   const keys = new Set(['shift','control','alt','meta','leftButtonDown']);
-  function input(e) {
+  item.backupReply=message=>writeControl(JSON.stringify(message));
+  function input(e,bytes) {
     if (e.id!==id) return;
+    if(e.type==='backup'){
+      if(item.recovery)void item.recovery.command(e,bytes);
+      else item.backupReply({type:'backup',error:'Open with remembering enabled to back up data.'});
+      return;
+    }
     if (e.type==='permissionResult') {
       if(!question || e.token!==question.token)return answer(e);
       question.resolve(e.ok===true ? true : e.value==='offline'?'offline':false);
@@ -96,6 +103,7 @@ module.exports = function attach(window, channel, start, valid, item) {
       if (!['mouseDown','mouseUp','mouseMove','mouseWheel','keyDown','keyUp','char'].includes(e.type) ||
           !Array.isArray(e.modifiers) || !e.modifiers.every(k=>keys.has(k))) throw Error('Invalid input');
       if (e.type.startsWith('mouse')) {
+        if(frameInput?.(e,scale))return;
         for (const key of ['x','y','deltaX','deltaY']) {
           if (Number.isFinite(e[key])) e[key]=Math.round(e[key]*scale);
         }

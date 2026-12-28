@@ -52,6 +52,8 @@ The reader checks source text for file, camera, microphone, clipboard, video and
 
 **Deny** blocks that type of access for the rest of playback. **Allow this session** permits further requests of that type to the same scheme, host and port. Code, styles and frames request a separate approval from ordinary data. A page can still interpret data as code, so review both carefully.
 
+On Mac, **Choose all** at the top selects listed website permissions, saved approvals and native request prompts. It leaves **Ask during playback for other website access** off. Unlisted sites without a saved approval are silently blocked unless you specifically enable that option. **Clear all** deselects them. Both leave automatic playback and data retention unchanged. **Remember these choices for this exact file** is on by default. Clicking Play saves checked and unchecked fields for the next review. Cancel leaves previous choices untouched. Select **Play automatically next time** to skip review for identical copies. Hold Shift while opening to review again, or use **Access** during playback. Turn this option off and click Play to forget the selections. Private sessions ignore them. An edited file needs a new review. This preference saves which native requests can prompt you, without approving those actions.
+
 You may remember a decision for an exact file when saving data. Choose **Use saved approvals for this file** during review to reuse them. Private sessions ignore remembered decisions. Use **Access** to forget website permissions and restart offline. Restarting discards unsaved work. Closing playback ends the connected helper. The Mac uses different sandbox containers for offline and connected playback. Clear saved data in each mode you used.
 
 | Feature | Desktop web profile |
@@ -76,3 +78,12 @@ Replace the example ID with a video you can embed. Include a transcript or local
 IA packages the frontend. A login system, database, private API key, server rendering, service worker backend or custom response headers need their own infrastructure. Relative API calls resolve inside the package. Configure public HTTPS endpoints explicitly and support the browser's real cross-origin rules. Never bundle server secrets. Remote responses can change after a file is signed. Keep essential scripts and styles local where possible.
 
 Older IA files keep their original runtime policy. Older Players cannot open 0.4. Keep an existing offline-web project when targeting those readers. The [browser preview](browser.md) supports a smaller subset, and the Windows preview offers session-only website approval.
+
+
+### YouTube channel feeds on Mac
+
+Connected Mac playback exposes `await window.ia.youtubeFeed(channelID)`. Check for the function first. It returns public Atom XML or null on denial or failure. Declare `https://www.youtube.com` and request **Data and media**. The reader accepts only a YouTube channel ID (UC and 22 ID characters), uses a fixed public feed URL, rejects redirects and limits each response to 256 KiB. Up to four reads can run at once with a limit of 48 per minute per playback. Treat all feed text as untrusted. Keep a cached list for offline use.
+
+For embedded YouTube videos, opt into streaming data from rotating Google Video hosts in the review. This grants data exchange with single-level HTTPS subdomains of googlevideo.com on the default port. Other sites and executable resources still need their own permissions.
+
+**Allow YouTube playback verification** lets an embedded YouTube player load scripts with GET from `https://www.google.com/js/th/` and send XHR requests (OPTIONS and POST) to `https://jnn-pa.googleapis.com`. This can prevent stalls after seeking. Only frames on `www.youtube.com` or `www.youtube-nocookie.com` with an HTTPS `/embed/<video ID>` URL qualify. The artifact itself receives no access to those endpoints through this option. **Choose all** includes it for artifacts that declare either YouTube origin. Earlier saved selections leave it off until you opt in.

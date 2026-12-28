@@ -74,7 +74,7 @@ def main():
         info=plistlib.loads((source/'Contents/Info.plist').read_bytes())
         require(info.get('LSMinimumSystemVersion')=='15.0' and metadata['arch']=='arm64','Run make beta-dmg on Apple Silicon')
         check_beta_binaries(source)
-        name='IA-Player-{version}-beta.1-macOS-{arch}'.format(**metadata)
+        name='IA-Player-{version}-beta.2-macOS-{arch}'.format(**metadata)
         volume='IA Player Beta'
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         work=Path(tmp)
@@ -113,7 +113,7 @@ def main():
         target=out/image.name
         metadata.update(sha256=digest(image),file=image.name,channel='local',publishable=False)
         if beta:
-            metadata.update(channel='beta.1',signing='ad-hoc',notarized=False,minimumMacOS='15.0')
+            metadata.update(channel='beta.2',signing='ad-hoc',notarized=False,minimumMacOS='15.0')
         image.replace(target)
         target.with_suffix('.dmg.sha256').write_text(metadata['sha256']+'  '+target.name+'\n')
         target.with_suffix('.json').write_text(json.dumps(metadata,indent=2)+'\n')

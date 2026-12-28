@@ -14,6 +14,10 @@ if (process.isMainFrame) {
       } finally {active=false;}
     }
   };
+  if(process.argv.includes('--ia-connected')){
+    api.youtubeFeed=id=>typeof id==='string' && /^UC[A-Za-z0-9_-]{22}$/.test(id)
+      ? ipcRenderer.invoke('ia:youtube-feed',id) : Promise.resolve(null);
+  }
   contextBridge.exposeInMainWorld('ia',api);
   if(process.argv.includes('--ia-forms')){
     async function choose(input){

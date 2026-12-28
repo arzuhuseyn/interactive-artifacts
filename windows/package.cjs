@@ -23,3 +23,16 @@ fs.copyFileSync(path.join(__dirname,'register.ps1'),path.join(out,'register.ps1'
 fs.writeFileSync(path.join(app,'package.json'),JSON.stringify({
   name:'ia-windows',productName:'IA Player',version:'0.4.0',main:'main.cjs'
 }));
+// Wrap the existing 256px PNG as an ICO for Setup and shell shortcuts.
+const logo=fs.readFileSync(path.join(app,'mark.png'));
+if(logo.readUInt32BE(16)!==256 || logo.readUInt32BE(20)!==256)throw Error('Expected 256px logo');
+const ico=Buffer.alloc(22);
+ico.writeUInt16LE(1,2);
+ico.writeUInt16LE(1,4);
+ico.writeUInt16LE(1,10);
+ico.writeUInt16LE(32,12);
+ico.writeUInt32LE(logo.length,14);
+ico.writeUInt32LE(22,18);
+fs.writeFileSync(path.join(out,'IA.ico'),Buffer.concat([ico,logo]));
+for(const name of ['LICENSE','THIRD_PARTY_NOTICES.md'])
+  fs.copyFileSync(path.join(root,name),path.join(resources,name));

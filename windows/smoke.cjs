@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 if(process.platform!=='win32') throw Error('Run on Windows');
 const dir=fs.mkdtempSync(path.resolve('.build','win-smoke-'));
 try {
-  fs.cpSync(path.resolve('.build/windows/IA Player'),dir,{recursive:true});
+  fs.cpSync(path.resolve(process.env.IA_SMOKE_SOURCE||'.build/windows/IA Player'),dir,{recursive:true});
   const app=path.join(dir,'resources/app');
   const pkg=path.join(app,'package.json');
   fs.writeFileSync(pkg,JSON.stringify({...JSON.parse(fs.readFileSync(pkg)),main:'smoke.cjs'}));

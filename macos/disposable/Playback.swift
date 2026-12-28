@@ -21,6 +21,7 @@ final class Playback: ObservableObject {
     var digest = ""
     @Published private(set) var remembersData = true
     private var resetOnStart = false
+    private var retry: (digest:String, remember:Bool, online:Bool, policy:PlaybackAccess)?
     static let zoomSteps = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300]
     @Published private(set) var zoom = 100
 
@@ -75,7 +76,22 @@ final class Playback: ObservableObject {
         surface?.send(message)
     }
 
+    let backups = Backups()
+    func backup(_ action:String, password:String = "", point:String = "", data:Data = Data()) {
+        guard ready, connected, remembersData, !backups.busy, let surface else {
+            backups.message = "Open a remembered session first."
+            return
+        }
+        backups.busy = true
+        backups.message = ""
+        backups.exported = Data()
+        surface.send(["type":"backup","action":action,"point":point,"password":password,
+                      "length":data.count,"id":generation],archive:data)
+    }
+
     func stop() {
+        backups.reset()
+        retry = nil
         if online { shutdown(); return }
         access = PlaybackAccess()
         originGrants.removeAll()
@@ -108,9 +124,25 @@ final class Playback: ObservableObject {
         stop()
     }
 
-    private func failed() {
+    func failed(limit: String? = nil) {
+        // Keep only the active file’s choices for a user-initiated retry.
+        // Never replay an individual device action or a temporary site grant.
+        var prior = (digest:digest,remember:remembersData,online:online,policy:access)
+        prior.policy.blocked = blocked
         shutdown()
-        status = "Playback ended unexpectedly. Try Reload."
+        if !prior.digest.isEmpty { retry = prior }
+        switch limit {
+        case "memory": status = "Playback reached its memory limit. Reload to restart."
+        case "unresponsive": status = "The artifact stopped responding. Reload to restart."
+        case nil: status = "Playback ended unexpectedly. Try Reload."
+        default: status = "The artifact exceeded its execution limit. Reload to restart."
+        }
+    }
+
+    func retryIfFailed(_ snapshot: SceneSnapshot) -> Bool {
+        guard let retry, retry.digest == snapshot.packageID else { return false }
+        start(snapshot,remember:retry.remember,online:retry.online,policy:retry.policy)
+        return true
     }
 
     func warm(allowNetwork: Bool = false) {
@@ -158,9 +190,9 @@ final class Playback: ObservableObject {
             if let type = message["type"] as? String, ["request","cancel"].contains(type) {
                 self.receiveAccess(message)
             }
+            if message["type"] as? String == "backup" { self.backups.receive(message) }
             if message["type"] as? String == "limit" {
-                self.stop()
-                self.status = "The artifact exceeded its execution limit. Reload to restart."
+                self.failed(limit:message["reason"] as? String ?? "execution")
             }
             if message["type"] as? String == "history" {
                 self.canGoBack = message["back"] as? Bool == true
@@ -214,6 +246,7 @@ final class Playback: ObservableObject {
         request["length"] = snapshot.count
         request["id"] = generation
         request["digest"] = snapshot.packageID
+        request["youtubeSupport"] = online && access.youtubeSupport
         request["storage"] = remembersData ? (resetOnStart ? "reset" : "remember") : "private"
         resetOnStart = false
         surface?.send(request, archive:snapshot.playbackBytes)

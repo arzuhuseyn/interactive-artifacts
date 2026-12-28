@@ -1,5 +1,5 @@
 'use strict';
-// Each control line is followed by exactly length raw bytes for start only.
+// Each control line is followed by exactly length raw bytes for start and encrypted imports.
 // Assemble once, even if a large payload arrives in many socket reads.
 module.exports = function receiver(handle) {
   const line = Buffer.alloc(1420000);
@@ -26,7 +26,15 @@ module.exports = function receiver(handle) {
       if(end===-1) return;
       pos=end+1;
       const event=JSON.parse(line.toString('utf8',0,used));
+      line.fill(0,0,used);
       used=0;
+      if(event.type==='backup'&&event.action==='import'){
+        if(!Number.isInteger(event.length)||event.length<53||event.length>12*1024*1024)
+          throw Error('Invalid backup length');
+        start=event;
+        bytes=Buffer.alloc(event.length);
+        continue;
+      }
       if(event.type!=='start') { handle(event); continue; }
       if(!Number.isInteger(event.id)||event.id<1||event.id>0xffffffff||
          !Number.isInteger(event.length)||event.length<1||event.length>16*1024*1024||

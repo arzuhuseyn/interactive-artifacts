@@ -33,8 +33,24 @@ async function resolvePublic(host, lookup=dns.lookup) {
   return values[0].address;
 }
 
+// This optional grant belongs to the provider frame. Never put it in the
+// general origin answer cache, where the artifact itself could reuse it.
+function youtubeDependency(request,target) {
+  try {
+    const source=new URL(request.frame.url);
+    if(!['https://www.youtube-nocookie.com','https://www.youtube.com'].includes(source.origin) ||
+       !/^\/embed\/[\w-]{11}$/.test(source.pathname))return false;
+    if(target.origin==='https://www.google.com')
+      return request.resourceType==='script' && request.method==='GET' &&
+        new URL(request.url).pathname.startsWith('/js/th/');
+    return target.origin==='https://jnn-pa.googleapis.com' &&
+      request.resourceType==='xhr' && ['OPTIONS','POST'].includes(request.method);
+  } catch { return false; }
+}
+
 class Access {
-  constructor(prompt) {
+  constructor(prompt,youtubeSupport=false) {
+    this.youtubeSupport=youtubeSupport===true;
     this.prompt=prompt;
     this.answers=new Map();
     this.allowed=new Map();
@@ -44,7 +60,11 @@ class Access {
   async check(request) {
     const target=destination(request.url);
     if(this.closed || !target || request.resourceType==='mainFrame')return false;
-    const operation=['xhr','image','media','font','webSocket','ping'].includes(request.resourceType)
+    if(this.youtubeSupport && youtubeDependency(request,target)){
+      this.allowed.set(target.authority,target);
+      return true;
+    }
+    const operation=['xhr','image','media','font','webSocket','ping'].includes(request.resourceType) || feedRequest(request)
       ? 'origin.data':'origin.code';
     const key=operation+' '+target.origin;
     if(!this.answers.has(key)){
@@ -153,3 +173,50 @@ async function connect(partition,access,app) {
   });
 }
 module.exports={destination,publicIPv4,resolvePublic,Access,connect};
+
+// A narrow reader for public Atom feeds. No arbitrary URL, redirects or
+// credentials from the calling page. Use the same partition and proxy as media.
+const feedPrefix='https://www.youtube.com/feeds/videos.xml?channel_id=';
+const channelID=id=>typeof id==='string' && /^UC[A-Za-z0-9_-]{22}$/.test(id);
+function feedRequest(request){
+  return request.resourceType==='other' && request.method==='GET' &&
+    request.url.startsWith(feedPrefix) && channelID(request.url.slice(feedPrefix.length));
+}
+function bindFeeds(contents,partition,access,base){
+  let active=0, recent=[];
+  contents.ipc.handle('ia:youtube-feed',async(event,id)=>{
+    const frame=event.senderFrame;
+    if(!frame || frame!==contents.mainFrame || !frame.url.startsWith(base) ||
+       !channelID(id) || active>=4 || access.closed)return null;
+    const now=Date.now();
+    recent=recent.filter(t=>now-t<60000);
+    if(recent.length>=48)return null;
+    recent.push(now);
+    active++;
+    const url=feedPrefix+id;
+    const controller=new AbortController();
+    const cancel=()=>controller.abort();
+    const timeout=setTimeout(cancel,12000);
+    contents.once('destroyed',cancel);
+    try {
+      if(!await access.check({url,resourceType:'xhr'}) || controller.signal.aborted)return null;
+      const response=await partition.fetch(url,{redirect:'error',cache:'no-store',signal:controller.signal});
+      if(!response.ok || response.redirected || (response.url && response.url!==url) || !/^(text\/xml|application\/(atom\+)?xml)(;|$)/i.test(response.headers.get('content-type')||''))return null;
+      let bytes=0;
+      const chunks=[];
+      for await(const part of response.body){
+        bytes+=part.byteLength;
+        if(bytes>262144)return null;
+        chunks.push(part);
+      }
+      return access.closed ? null : Buffer.concat(chunks).toString('utf8');
+    }catch{return null;}
+    finally{
+      clearTimeout(timeout);
+      contents.removeListener('destroyed',cancel);
+      cancel();
+      active--;
+    }
+  });
+}
+module.exports.bindFeeds=bindFeeds;

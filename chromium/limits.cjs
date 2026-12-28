@@ -5,6 +5,9 @@ const {app}=require('electron');
 // renderer cannot cancel its own deadline. Stop the helper on process-wide
 // memory pressure. Each new playback gets a fresh renderer and CPU budget.
 const limits=Object.freeze({memoryKiB:768*1024,cpuSeconds:300,wallMs:1800000,stallMs:4000});
+// Connected playback also carries separate site-isolated frame renderers,
+// media utilities and video decoder buffers. Keep a fixed aggregate ceiling.
+const connectedLimits=Object.freeze({...limits,memoryKiB:1280*1024});
 function exceeded({memoryKiB,cpuSeconds,elapsed,stall},budget=limits) {
   if(memoryKiB>budget.memoryKiB) return 'memory';
   if(cpuSeconds>budget.cpuSeconds) return 'cpu';
@@ -44,4 +47,4 @@ function supervise(contents,fail,budget=limits,waitingForAccess=()=>false) {
   contents.once('destroyed',cancel);
   return cancel;
 }
-module.exports={supervise,limits,exceeded};
+module.exports={supervise,limits,connectedLimits,exceeded};

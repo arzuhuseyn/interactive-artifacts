@@ -42,3 +42,23 @@ jobs:
       - run: node windows/package.cjs
       - run: node windows/test.cjs
       - run: node windows/smoke.cjs
+      - name: Build Windows x64 installer
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup unavailable' }
+          }
+          cargo fetch --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Cargo fetch failed' }
+          python tools/notices.py ".build/windows/IA Player/resources/RUST-NOTICES.txt" --cli-only
+          if ($LASTEXITCODE -ne 0) { throw 'Missing notices' }
+          & $compiler windows/installer.iss
+      - run: ./windows/test-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IA-Player-Windows-x64
+          path: .build/releases/*-Windows-x64-Setup.exe
+          if-no-files-found: error
+          compression-level: 0

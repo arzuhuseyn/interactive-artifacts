@@ -505,6 +505,47 @@ struct ImportTests {
         let forms = try SceneReader.verify(SceneSnapshot.read(resources.appendingPathComponent("forms.ia")))
         let actions = Set(PlaybackAccess.native(forms.scene.document))
         precondition(actions == ["camera.photo","microphone.clip","file.download","file.pick"])
+        let suite = "ia.review.tests." + UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        let selections = ReviewSelections(sites:["origin.code https://iafiles.com"],
+                                          askOthers:true,useSaved:true,requested:["file.pick"],autoPlay:true,youtubeMedia:true)
+        precondition(!selections.policy.youtubeSupport)
+        precondition(!PlaybackAccess(youtubeSupport:true).forSession(item,remember:true).youtubeSupport)
+        let stream = PlaybackAccess(youtubeMedia:true)
+        let cdn = "https://rr1---sn-test.googlevideo.com"
+        precondition(stream.allows("origin.data",cdn))
+        precondition(!PlaybackAccess().allows("origin.data",cdn))
+        precondition(!stream.allows("origin.code",cdn))
+        for denied in [cdn+":8443",cdn+".example.org","https://evilgooglevideo.com","wss://rr.googlevideo.com"] {
+            precondition(!stream.allows("origin.data",denied))
+        }
+        precondition(ReviewSelections.load(forms.packageID,defaults:prefs) == nil)
+        ReviewSelections.store(selections,for:forms.packageID,defaults:prefs)
+        precondition(ReviewSelections.load(forms.packageID,defaults:prefs) == selections)
+        precondition(ReviewSelections.load("different",defaults:prefs) == nil)
+        ReviewSelections.store(nil,for:forms.packageID,defaults:prefs)
+        precondition(ReviewSelections.load(forms.packageID,defaults:prefs) == nil)
+        let all = ReviewSelections.all(forms.scene.document,remember:true,hasSaved:false)
+        precondition(all.requested == actions && all.autoPlay != true)
+        let privateChoice = ReviewSelections.all(item.scene.document,remember:false,hasSaved:true)
+        precondition(!privateChoice.policy.youtubeSupport)
+        precondition(!privateChoice.useSaved && !privateChoice.askOthers)
+        var mixed = ReviewSelections.all(item.scene.document,remember:true,hasSaved:false)
+        precondition(mixed.useSaved && !mixed.askOthers && mixed.sites.contains("origin.code https://iafiles.com"))
+        mixed.sites.remove("origin.code https://iafiles.com")
+        mixed.askOthers = true // An explicit choice still survives reopening.
+        mixed.confirm(for:item.packageID,remember:true,retain:true,defaults:prefs)
+        let reopened = ReviewSelections.initial(item.packageID,remember:true,defaults:UserDefaults(suiteName:suite)!)
+        precondition(reopened == mixed && reopened.sites.contains("origin.data https://iafiles.com"))
+        precondition(ReviewSelections.initial(item.packageID,remember:false,defaults:prefs) == .empty)
+        all.confirm(for:item.packageID,remember:false,retain:true,defaults:prefs)
+        precondition(ReviewSelections.load(item.packageID,defaults:prefs) == mixed)
+        ReviewSelections.empty.confirm(for:item.packageID,remember:true,retain:true,defaults:prefs)
+        precondition(ReviewSelections.load(item.packageID,defaults:prefs) == .empty)
+        mixed.confirm(for:item.packageID,remember:true,retain:false,defaults:prefs)
+        precondition(ReviewSelections.load(item.packageID,defaults:prefs) == nil)
+        print("PASS choose all, partial review restore, private isolation, clear all and forget")
         let review = NSHostingView(rootView: ReviewScene(snapshot:forms,cancel:{},approve:{_,_ in}))
         precondition(review.fittingSize.width <= 700 && review.fittingSize.height <= 610)
         let denied = PlaybackAccess(blocked:actions).forSession(forms,remember:false)
@@ -566,6 +607,19 @@ struct ImportTests {
             player.stop()
             precondition(!player.online && player.running == nil)
         }
+        let quiet = PlaybackAccess(sites:["origin.code https://iafiles.com"])
+        player.start(item,remember:false,online:true,policy:quiet)
+        try await waitForColor(green:false)
+        precondition(player.request == nil)
+        player.failed(limit:"memory")
+        precondition(player.status.contains("memory") && !player.retryIfFailed(forms))
+        precondition(player.retryIfFailed(item))
+        try await waitForColor(green:false)
+        precondition(player.request == nil && player.access.sites == quiet.sites &&
+                     !player.access.askOthers && !player.remembersData && player.online)
+        player.stop()
+        precondition(!player.retryIfFailed(item))
+        print("PASS silent website denial, memory status and exact-file private retry")
         if live {
             let origin = "origin.data https://iafiles.com"
             let key = "ia.origins." + item.packageID
@@ -612,17 +666,56 @@ struct ImportTests {
             }
             fatalError("ready=\(player.ready) frame=\(player.image?.width ?? 0) Unexpected storage state for \(name), saved=\(saved), remember=\(remember), reset=\(reset) · \(player.status)")
         }
+        let testPassword = UUID().uuidString
+        func backup(_ action:String, data:Data = Data(), point:String = "") async throws {
+            player.backup(action,password:testPassword,point:point,data:data)
+            for _ in 0..<160 where player.backups.busy {
+                try await Task.sleep(nanoseconds:50_000_000)
+            }
+            precondition(!player.backups.busy && player.ready, "Backup timeout")
+        }
         try await open("first", saved:false, reset:true)
+        try await Task.sleep(nanoseconds:2_600_000_000)
+        try await backup("list")
+        guard let point = player.backups.points.first, let process = player.running else {
+            fatalError("Missing recovery point")
+        }
+        // Drop the transport without sending Stop. The sandboxed Player
+        // cannot signal a process launched by a different XPC service.
+        player.failed()
+        for _ in 0..<120 where player.ready || !process.isTerminated {
+            try await Task.sleep(nanoseconds:50_000_000)
+        }
+        precondition(process.isTerminated)
+        try await open("first",saved:true)
+        try await backup("recover",point:point.id)
+        precondition(player.backups.message.hasPrefix("Restored"),player.backups.message)
+        print("PASS automatic recovery after interrupted helper connection")
+        try await backup("export")
+        let copy = player.backups.exported
+        precondition(copy.starts(with:"IABACK01".utf8),player.backups.message)
         try await open("second", saved:true)
+        try await backup("import",data:copy)
+        precondition(player.backups.points.contains(where:{$0.undo}),player.backups.message)
+        let undo = player.backups.points.first(where:{$0.undo})!
+        try await backup("recover",point:undo.id)
+        precondition(player.backups.message.hasPrefix("Restored"),player.backups.message)
+        print("PASS encrypted backup, signed update restore and local undo")
         try await open("first", saved:false, remember:false)
         try await open("first", saved:false, remember:false)
+        try await backup("export")
+        precondition(player.backups.exported.isEmpty)
         try await open("other", saved:false)
+        try await backup("import",data:copy)
+        precondition(player.backups.message.hasPrefix("Could not restore"))
         try await open("foreign", saved:false)
         let old = player.running
         player.shutdown()
         for _ in 0..<80 where old?.isTerminated == false { try await Task.sleep(nanoseconds:50_000_000) }
         try await open("first", saved:true)
         try await open("second", saved:false, reset:true)
+        try await backup("list")
+        precondition(!player.backups.points.contains(where:{$0.undo}))
         player.shutdown()
         print("PASS signed update, private sessions, project isolation, helper restart and reset")
     }

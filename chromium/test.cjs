@@ -238,7 +238,11 @@ module.exports.qualification=async open=>{
     window.destroy();
     console.log("PASS offline "+name);
   }
-  const {supervise,limits,exceeded}=require('./limits.cjs');
+  const {supervise,limits,connectedLimits,exceeded}=require('./limits.cjs');
+  assert.equal(exceeded({memoryKiB:800*1024},limits),'memory');
+  assert.equal(exceeded({memoryKiB:800*1024},connectedLimits),undefined);
+  assert.equal(exceeded({memoryKiB:1280*1024+1},connectedLimits),'memory');
+  assert.deepEqual({...connectedLimits,memoryKiB:limits.memoryKiB},limits);
   const bytes=require('node:fs').readFileSync(path.join(process.resourcesPath,'counter.ia'));
   const load=()=>open('user-package',bytes);
   const videos=require('node:fs').readFileSync(path.join(process.resourcesPath,'videos.ia'));

@@ -53,7 +53,7 @@ protocol.registerSchemesAsPrivileged([{ scheme:'ia-lab', privileges:{ standard:t
 app.on('window-all-closed', () => { if (!test && !embedded) app.quit(); });
 const windows = new Map();
 
-async function openPackage(key, fixture, attach, mode, ask=false) {
+async function openPackage(key, fixture, attach, mode, ask=false, youtubeSupport=false) {
   const existing = windows.get(key);
   if (existing) { existing.window.focus(); return existing; }
   const pkg = (stateTest || windowsPlayer || embedded || capture)
@@ -62,7 +62,7 @@ async function openPackage(key, fixture, attach, mode, ask=false) {
   if(onlineEngine && !pkg.web)throw Error('Connected engine requires IA web');
   const online=pkg.web && (onlineEngine || (windowsPlayer && ask));
   const network=require('./network.cjs');
-  const access=online ? new network.Access((op,url)=>item.prompt(op,url)) : null;
+  const access=online ? new network.Access((op,url)=>item.prompt(op,url),onlineEngine && youtubeSupport) : null;
   const {id,partition,persistent}=storage.open(pkg,mode,test && key==='waves' ? 'storage-check' : undefined);
   const base = 'ia-lab://' + id + '/';
   const lookup = routes(base,files,pkg.web);
@@ -73,7 +73,9 @@ async function openPackage(key, fixture, attach, mode, ask=false) {
   partition.setDisplayMediaRequestHandler((_request,callback)=>callback({}));
   const denyDownload=event=>event.preventDefault();
   partition.on('will-download',denyDownload);
+  const blank=embedded&&persistent ? base+require('node:crypto').randomUUID() : null;
   const filter=(request, done) => {
+    if(request.url===blank)return done({});
     if(lookup(request) || (pkg.web && /^(blob:ia-lab:|data:)/.test(request.url) && !['mainFrame','subFrame'].includes(request.resourceType)))return done({});
     if(!access)return done({cancel:true});
     access.check(request).then(ok=>done({cancel:!ok}),()=>done({cancel:true}));
@@ -85,6 +87,8 @@ async function openPackage(key, fixture, attach, mode, ask=false) {
     ? "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
     : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   partition.protocol.handle('ia-lab', request => {
+    if(request.url===blank)return new Response('<!doctype html><title>Restoring</title>',
+      {headers:{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'"}});
     const file = lookup({url:request.url,method:request.method,
       resourceType:request.mode==='navigate' ? 'mainFrame' : 'resource'});
     if (!file) return new Response(null, {status:403});
@@ -106,6 +110,7 @@ async function openPackage(key, fixture, attach, mode, ask=false) {
       webSecurity:true, webviewTag:false, devTools:false, disableDialogs:true, navigateOnDragDrop:false }
   });
   const contents = window.webContents;
+  if(onlineEngine && access)network.bindFeeds(contents,partition,access,base);
   contents.on('will-prevent-unload',event=>event.preventDefault());
   contents.on('select-bluetooth-device',(event,_list,callback)=>{ event.preventDefault();callback(''); });
   contents.setWindowOpenHandler(() => ({action:'deny'}));
@@ -141,6 +146,13 @@ async function openPackage(key, fixture, attach, mode, ask=false) {
       if(window.isDestroyed())return item;
     }
     if (mode) await storage.configure(contents,base,mode==='reset');
+    if(blank&&!window.isDestroyed()){
+      item.recovery=require('./recovery.cjs').manage({
+        view:contents,partition,base,online,entry,blank,reply:item.backupReply,
+        root:path.join(app.getPath('appData'),'IA Player','Recovery',id)
+      });
+      if(mode==='reset')item.recovery.clear();
+    }
     if (!window.isDestroyed()) await window.loadURL(base+entry);
   } catch(error) {
     if (!window.isDestroyed()) throw error;

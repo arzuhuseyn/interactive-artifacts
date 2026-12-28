@@ -63,7 +63,7 @@ def build():
         (resources/'default_app.asar').unlink(missing_ok=True)
         source=resources/'app'
         source.mkdir()
-        modules = ['session.cjs','surface.cjs','wire.cjs'] if EMBEDDED else ['test.cjs','checks.cjs','storage-test.cjs']
+        modules = ['recovery.cjs','session.cjs','surface.cjs','frame-input.cjs','wire.cjs'] if EMBEDDED else ['test.cjs','checks.cjs','storage-test.cjs']
         for name in ['main.cjs','network.cjs','storage.cjs','range.cjs','preload.cjs','permissions.cjs','package.cjs','limits.cjs','reviewed.json',*modules]:
             shutil.copyfile(LAB/name,source/name)
         (source/'preload.cjs').write_text((ROOT/'site/video.js').read_text()+'\n'+(LAB/'preload.cjs').read_text())

@@ -92,6 +92,8 @@ struct PlayerView: View {
 
     private func reload() {
         if playback.ready { playback.send(["type":"reload"]); return }
+        if playback.starting { return }
+        if let current = documents.current, playback.retryIfFailed(current) { return }
         if documents.current == nil {
             gallery.refresh(gallery.page)
         } else {
@@ -113,7 +115,7 @@ struct PlayerView: View {
     }
 
     private func review(_ snapshot: SceneSnapshot) -> some View {
-        ReviewScene(snapshot: snapshot, cancel: documents.cancel) { remember, policy in
+        ReviewScene(snapshot: snapshot, cancel: documents.cancel, approve: { remember, policy in
             guard documents.pending?.id == snapshot.id else { return }
             paused = false
             showInfo = false
@@ -121,7 +123,8 @@ struct PlayerView: View {
             gallery.cancel()
             documents.approve(snapshot)
             playback.start(snapshot, remember:remember, online:policy.online, policy:policy)
-        }
+        }, canAutoPlay: documents.current?.id != snapshot.id)
+        .id(snapshot.id)
         .onAppear {
             FileHandle.standardError.write(Data("IA Player: verified document review presented\n".utf8))
         }
@@ -279,7 +282,7 @@ struct PlayerView: View {
                 }) {
                     guard documents.current?.id == snapshot.id else { return }
                     playback.clearData()
-                    playback.start(snapshot, reset:true, online:playback.online, policy:PlaybackAccess(askOthers:playback.online,blocked:playback.blocked))
+                    playback.start(snapshot, reset:true, online:playback.online, policy:PlaybackAccess(blocked:playback.blocked))
                 }
                 Button { pinned.toggle() } label: {
                     Label(pinned ? "Auto-Hide Controls" : "Keep Controls Visible",systemImage:pinned ? "pin.fill" : "pin")

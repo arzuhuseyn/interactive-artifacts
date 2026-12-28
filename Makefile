@@ -21,6 +21,8 @@ check: setup
 smoke:
 	node tools/smoke.cjs
 	node tools/test_network.cjs
+	node tools/test_frame_input.cjs
+	node tools/test_recovery.cjs
 
 build: setup
 	$(PY) tools/build.py
@@ -95,7 +97,7 @@ endif
 	mkdir -p "$(APP)/Contents/Resources"
 	cp LICENSE THIRD_PARTY_NOTICES.md runtime/QuickJS-LICENSE runtime/rquickjs-LICENSE macos/Player.icns "$(APP)/Contents/Resources/"
 	python3 -B tools/notices.py "$(APP)/Contents/Resources/RUST-NOTICES.txt"
-	$(SWIFTC) -O -whole-module-optimization $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Permissions.swift macos/video/VideoTarget.swift macos/access/AccessURL.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Player.swift -o "$(APP)/Contents/MacOS/IA Player"
+	$(SWIFTC) -O -whole-module-optimization $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Backups.swift $(DISP)/Permissions.swift macos/video/VideoTarget.swift macos/access/AccessURL.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Player.swift -o "$(APP)/Contents/MacOS/IA Player"
 	cp target/$(RUST_PROFILE)/ia-runtime "$(APP)/Contents/Helpers/IARuntime"
 	codesign --force --options runtime --sign - --entitlements $(DISP)/Worker.entitlements "$(APP)/Contents/Helpers/IARuntime"
 	cp target/$(RUST_PROFILE)/ia-reader "$(APP)/Contents/Helpers/IAReader"
@@ -153,7 +155,7 @@ import-test-app: player
 	IA_TEST_FIXTURE="$(IMPORT_TEST)/Contents/Resources/publishing/signed.ia" python3 -B tools/test_publishing.py
 	python3 -B tools/maximum_fixture.py "$(IMPORT_TEST)/Contents/Resources/maximum.ia"
 	target/debug/ia-reader < examples/gust.ia > "$(IMPORT_TEST)/Contents/Resources/reply.json"
-	$(SWIFTC) $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Permissions.swift macos/video/VideoTarget.swift macos/access/AccessURL.swift -D IMPORT_TEST $(DISP)/Player.swift $(DISP)/ImportTests.swift -o "$(IMPORT_TEST)/Contents/MacOS/IAImportTest"
+	$(SWIFTC) $(DISP)/Contract.swift $(DISP)/Supervisor.swift $(DISP)/SceneModel.swift $(DISP)/Import.swift $(DISP)/Interactive.swift macos/thumbnail/Cover.swift macos/Brand.swift $(DISP)/Chrome.swift $(DISP)/Gallery.swift $(DISP)/DocumentUI.swift $(DISP)/Surface.swift macos/engine/Protocol.swift $(DISP)/Playback.swift $(DISP)/Backups.swift $(DISP)/Permissions.swift macos/video/VideoTarget.swift macos/access/AccessURL.swift -D IMPORT_TEST $(DISP)/Player.swift $(DISP)/ImportTests.swift -o "$(IMPORT_TEST)/Contents/MacOS/IAImportTest"
 	codesign --force --options runtime --sign - --entitlements $(DISP)/Player.entitlements "$(IMPORT_TEST)"
 	codesign --verify --deep --strict "$(IMPORT_TEST)"
 

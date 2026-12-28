@@ -27,9 +27,10 @@ def collect(target, packages):
             files=[Path('runtime/rquickjs-LICENSE')]
         if not files:raise RuntimeError('Missing license for '+item['name'])
         result.append(f"\n{item['name']} {item['version']} · {item['license']}\n")
-        result.extend(p.read_text() for p in files)
+        result.extend(p.read_text(encoding='utf-8') for p in files)
     return '\n'.join(result)
 
 if __name__=='__main__':
     target=next(line.split()[1] for line in sp.check_output(['rustc','-vV'],text=True).splitlines() if line.startswith('host:'))
-    Path(sys.argv[1]).write_text(collect(target,['iactl','ia-runtime']))
+    packages=['iactl'] if '--cli-only' in sys.argv else ['iactl','ia-runtime']
+    Path(sys.argv[1]).write_text(collect(target,packages),encoding='utf-8')

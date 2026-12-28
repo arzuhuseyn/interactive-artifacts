@@ -26,7 +26,7 @@ Review third-party notices, application identifiers, entitlements, hardened runt
 
 ## Milestone 18 · beta qualification
 
-IA 0.3 is frozen for this beta. Compatibility fixes must preserve the existing 0.1 and 0.2 contracts. New required fields or changed container limits require another specification version. IA 0.4 introduces the web profile. Player 0.4.0 build 8 and the Finder extension use matching versions. The initial local target is Apple Silicon. Keep Windows in developer preview.
+IA 0.3 is frozen for this beta. Compatibility fixes must preserve the existing 0.1 and 0.2 contracts. New required fields or changed container limits require another specification version. IA 0.4 introduces the web profile. Player 0.4.0 build 9 and the Finder extension use matching versions. The initial local target is Apple Silicon. Keep Windows in developer preview.
 
 Run on the intended Mac from the project root. Use the site toolchain in [the website build guide](../site/README.md).
 
