@@ -13,7 +13,16 @@ try {
     const {app,dialog}=require('electron');
     const assert=require('node:assert/strict');
     let reviewed=false;
-    dialog.showErrorBox=()=>app.exit(2);
+    // Windows GUI processes can lose stderr. Keep failures in the disposable app.
+    const report=error=>require('node:fs').appendFileSync(
+      require('node:path').join(__dirname,'failure.log'),(error.stack || String(error))+'\\n');
+    const player=require('./windows.cjs');
+    const start=player.start;
+    player.start=async (...args)=>{
+      try { return await start(...args); }
+      catch(error) { report(error); throw error; }
+    };
+    dialog.showErrorBox=(_,message)=>{report(message);app.exit(2);};
     dialog.showMessageBox=async options=>{
       assert.equal(options.message,'Bloom');
       assert.equal(options.defaultId,0);
@@ -33,12 +42,15 @@ try {
             "fetch('https://example.invalid/').then(()=>false,()=>true)");
           assert.ok(blocked);
           app.exit(0);
-        } catch { app.exit(3); }
+        } catch(error) { report(error); app.exit(3); }
       });
     });
     require('./main.cjs');
   `);
   const result=spawnSync(path.join(dir,'IA Player.exe'),[path.resolve('examples/bloom.ia')],{timeout:30000});
+  const log=path.join(app,'failure.log');
+  if(fs.existsSync(log)) console.error(fs.readFileSync(log,'utf8'));
+  if(result.error) throw result.error;
   assert.equal(result.status,0,result.stderr?.toString());
   console.log('PASS Windows review before sandboxed playback and outbound denial');
 } finally {fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});}
