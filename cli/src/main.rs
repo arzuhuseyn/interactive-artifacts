@@ -8,9 +8,9 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "iactl 0.3 — Interactive Artifact tools
+const HELP: &str = "iactl 0.4 — Interactive Artifact tools
   iactl keygen KEY  Create a private Ed25519 seed and print its fingerprint
-  iactl sign FILE KEY OUTPUT  Sign a verified web package as IA 0.3
+  iactl sign FILE KEY OUTPUT  Sign a verified web package as IA 0.3 or 0.4
   iactl verify FILE FINGERPRINT  Require a matching signed publisher
   iactl init NAME       Create a new counter project
   iactl init --template vanilla|react|vue NAME
@@ -18,7 +18,8 @@ const HELP: &str = "iactl 0.3 — Interactive Artifact tools
   iactl dev [--no-open] DIRECTORY  Watch and rebuild on edits
   iactl init --interactive NAME  Create an isolated score keeper
   iactl scene FILE      Export a verified player model as JSON
-  iactl pack [--compress] DIRECTORY  Write DIRECTORY.ia beside the project
+  iactl import HTTPS_URL [OUTPUT.ia]  Package a public frontend you may redistribute
+  iactl pack [--compress] DIRECTORY  Package a public website folder or .ia.json project
   iactl validate FILE   Check container, manifest and payload integrity
   iactl inspect FILE    Print verified metadata, inventory and package ID
   iactl unpack FILE [DIR]  Restore editable sources into a new directory
@@ -47,6 +48,32 @@ fn run() -> io::Result<()> {
         args.drain(1..3);
     }
     match args.as_slice() {
+        [cmd, url, rest @ ..] if cmd == "import" && rest.len() <= 1 => {
+            let output = rest
+                .first()
+                .map(Path::new)
+                .unwrap_or_else(|| Path::new("website.ia"));
+            if output.try_exists()? {
+                return Err(io::Error::other("Output already exists"));
+            }
+            let stage = tempfile::tempdir()?;
+            let result =
+                std::process::Command::new(if cfg!(windows) { "python" } else { "python3" })
+                    .args(["-I", "-c", include_str!("import_site.py")])
+                    .arg(url)
+                    .arg(stage.path())
+                    .status()
+                    .map_err(|e| {
+                        io::Error::other(format!("Import requires Python 3.10 or later: {e}"))
+                    })?;
+            if !result.success() {
+                return Err(io::Error::other("Website import failed"));
+            }
+            let archive = ia_core::pack_with_compression(stage.path(), true)?;
+            write_new(output, &archive)?;
+            println!("Wrote {} ({} bytes)", output.display(), archive.len());
+            return Ok(());
+        }
         [cmd, path] if cmd == "keygen" => {
             let (seed, fingerprint) = ia_core::publisher::generate()?;
             let mut opts = fs::OpenOptions::new();
@@ -175,6 +202,19 @@ fn run() -> io::Result<()> {
     } else if cmd == "pack" {
         let project = dir.canonicalize()?;
         let archive = ia_core::pack_with_compression(&project, compress)?;
+        if !project.join(".ia.json").exists() {
+            let report = ia_core::reader::verify(archive.as_slice())
+                .map_err(|e| io::Error::other(e.code()))?;
+            eprintln!("Public folder inventory (use .ia.json to restrict):");
+            for name in report.manifest.files.keys() {
+                eprintln!("  {name}");
+            }
+            if let Some(origins) = report.manifest.origins() {
+                for origin in origins {
+                    eprintln!("  Requested origin: {origin}")
+                }
+            }
+        }
         let output = project.with_added_extension("ia");
         write_new(&output, &archive)?;
         println!("Wrote {} ({} bytes)", output.display(), archive.len());

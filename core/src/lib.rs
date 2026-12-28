@@ -3,6 +3,7 @@
 mod project;
 pub mod publisher;
 pub mod reader;
+pub mod web;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::{init_config, unpack};
 #[cfg(not(target_arch = "wasm32"))]
@@ -33,16 +34,20 @@ pub fn pack_with_compression(directory: &Path, force: bool) -> io::Result<Vec<u8
     let mut entries = BTreeMap::new();
     let mut hashes = BTreeMap::new();
     let mut total = 0;
+    let mut origins = std::collections::BTreeSet::new();
     for name in &project.files {
-        let bytes = project::read_file(directory, name, MEMBER_LIMIT)?;
+        let bytes = project::read_file(directory, project.source(name), MEMBER_LIMIT)?;
         total += bytes.len();
         if total > EXPANDED_LIMIT {
             return Err(io::Error::other("LIMIT: expanded payload exceeds 32 MiB"));
         }
+        if project.profile == "web" {
+            web::discover(name, &bytes, &mut origins);
+        }
         hashes.insert(name, format!("{:x}", Sha256::digest(&bytes)));
         entries.insert(name.as_str(), bytes);
     }
-    let manifest = project.manifest(hashes);
+    let manifest = project.manifest(hashes, origins)?;
     entries.insert("manifest.json", serde_json::to_vec_pretty(&manifest)?);
     archive(entries, total, force)
 }
@@ -88,13 +93,13 @@ pub const PREVIEW: &str = "ia-preview.png";
 pub fn embed_preview(input: &[u8], png: Vec<u8>) -> io::Result<Vec<u8>> {
     let (report, mut payload) =
         reader::web_assets(input).map_err(|e| io::Error::other(e.code()))?;
-    let m = report.manifest;
-    if m.files.contains_key(PREVIEW) || m.format == "0.3" {
+    let mut m = report.manifest;
+    if m.files.contains_key(PREVIEW) || m.publisher.is_some() {
         return Err(io::Error::other("Cannot replace preview"));
     }
-    let mut files = m.files;
-    files.insert(PREVIEW.into(), format!("{:x}", Sha256::digest(&png)));
-    let manifest = serde_json::json!({"format":m.format,"profile":m.profile,"title":m.title,"description":m.description,"version":m.version,"entry":m.entry,"permissions":{"network":false,"storage":false},"files":files});
+    m.files
+        .insert(PREVIEW.into(), format!("{:x}", Sha256::digest(&png)));
+    let manifest = serde_json::to_value(m)?;
     let total = report.expanded_bytes + png.len();
     payload.insert(PREVIEW.into(), png);
     payload.insert(

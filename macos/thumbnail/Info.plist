@@ -5,8 +5,8 @@
     <key>CFBundleIdentifier</key><string>local.ia.player.finder.thumbnail</string>
     <key>CFBundleName</key><string>IA Thumbnails</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleShortVersionString</key><string>0.3.0</string>
-    <key>CFBundleVersion</key><string>6</string>
+    <key>CFBundleShortVersionString</key><string>0.4.0</string>
+    <key>CFBundleVersion</key><string>7</string>
     <key>NSExtension</key><dict>
         <key>NSExtensionPointIdentifier</key><string>com.apple.quicklook.thumbnail</string>
         <key>NSExtensionPrincipalClass</key><string>IAThumbnailProvider</string>

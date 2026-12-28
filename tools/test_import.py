@@ -1,3 +1,4 @@
+import os
 """Measure the signed document controller. No live panel selections."""
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -27,7 +28,7 @@ with TemporaryDirectory() as tmp:
     out, err = Path(tmp)/"out", Path(tmp)/"err"
     out.touch()
     err.touch()
-    sp.run(["open", "-n", "-g", "-W", "--stdout", out, "--stderr", err, app],
+    sp.run(["open", "-n", "-g", "-W", "--stdout", out, "--stderr", err, app, *(["--args","--test-public-image"] if os.getenv("IA_TEST_PUBLIC_IMAGE")=="1" else [])],
            timeout=90, check=True)
     lines = out.read_text().splitlines()
     for line in lines:

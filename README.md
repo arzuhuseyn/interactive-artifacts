@@ -66,7 +66,7 @@ List the media files in `.ia.json` alongside your HTML. Use relative URLs such a
 
 ## Playback policy
 
-After validation and your approval, IA Player runs local offline-web projects up to 16 MiB archived and 32 MiB expanded, with an 8 MiB limit per file. You can edit and repack code without updating the Player. The example digest list selects custom covers and protects lab fixtures. Passing validation does not establish safety. See [Chromium playback and testing](docs/chromium.md).
+After validation and your approval, IA Player runs web and offline-web projects up to 16 MiB archived and 32 MiB expanded, with an 8 MiB limit per file. You can edit and repack code without updating the Player. The example digest list selects custom covers and protects lab fixtures. Passing validation does not establish safety. See [Chromium playback and testing](docs/chromium.md).
 
 Older JSON-only calculators are unsupported. Use the updated examples or recreate a calculator through MCP. The independent [isolated HTML subset](spec/isolated-html-v1.md) remains available for the [Score keeper](fixtures/score.ia) QuickJS experiment.
 
@@ -88,6 +88,18 @@ Keep the title and description identical in `.ia.json` and `values.json`. Use a 
 Run `make install` and use Finder icon view (⌘1). Under View → Show View Options (⌘J), enable **Show icon preview**. Choose a size of 128 points or larger for readable labels. If previews are disabled, check System Settings → General → Login Items & Extensions → Quick Look for IA Thumbnails.
 
 The sandboxed extension validates the local file using the same Rust package reader as IA Player. It draws initial values without executing code, opening the app or granting capabilities. Unsupported files and small icons use the .ia document icon. Run `make test-thumbnails` after installing to request distinct previews from macOS.
+
+## Package an existing website
+
+Use a public deployment folder with a root index.html. Review the inventory for sensitive files before sharing.
+
+```sh
+iactl pack dist
+iactl inspect dist.ia
+iactl import https://iafiles.com/ home.ia
+```
+
+[IA 0.4 web projects](docs/web.md) can use ordinary HTML, inline CSS and JS, compiled frontend bundles, WebAssembly and optional site access. Network access starts off. The Mac Player can ask per destination for data, code and inline frames. Import needs Python 3 and permission to copy the site. Server code and authenticated sessions stay on the server.
 
 ## Create an offline-web project
 
@@ -117,7 +129,7 @@ Open [the counter source](fixtures/counter/index.html) in a browser to try the i
 }
 ```
 
-All paths are relative to the project root. The entry must be listed. Use lowercase names and the [path and extension rules](spec/format.md). A file cannot also be a directory. Only listed files enter the archive. The writer excludes `.ia.json` and generates the manifest, hashes and offline permissions. Without a project file, the legacy defaults are `index.html`, `main.js` and `style.css`.
+All paths are relative to the project root. The entry must be listed. Use lowercase names and the [path and extension rules](spec/format.md). A file cannot also be a directory. Only listed files enter the archive. The writer excludes `.ia.json` and generates the manifest, hashes and offline permissions. Without a project file, the packer discovers supported public assets and writes IA 0.4.
 
 To make an editable copy of Gravity, run these commands from this directory on macOS or Linux.
 

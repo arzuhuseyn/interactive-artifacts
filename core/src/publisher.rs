@@ -25,7 +25,13 @@ fn message(m: &Manifest) -> Vec<u8> {
     ] {
         field(s);
     }
-    // The closed reader requires network and storage to be false.
+    // A count separates the ordered declarations from the file inventory.
+    if let Some(origins) = m.origins() {
+        field(&origins.len().to_string());
+        for origin in origins {
+            field(origin)
+        }
+    }
     for (name, hash) in &m.files {
         field(name);
         field(hash);
@@ -80,7 +86,9 @@ pub fn sign(input: impl io::Read, seed: &[u8; 32]) -> io::Result<Vec<u8>> {
     if m.publisher.is_some() {
         return Err(io::Error::other("Already signed"));
     }
-    m.format = "0.3".into();
+    if m.profile != "web" {
+        m.format = "0.3".into();
+    }
     let key = SigningKey::from_bytes(seed);
     let sig = key.sign(&message(&m));
     m.publisher = Some(format!(

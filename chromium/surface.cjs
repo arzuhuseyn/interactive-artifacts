@@ -3,10 +3,10 @@
 // the socket or Node to the artifact. Keep at most one frame in flight.
 const copyFrame = require('./texture.node');
 
-module.exports = function attach(window, channel, start, valid) {
+module.exports = function attach(window, channel, start, valid, item) {
   const view = window.webContents;
   const id = start.id;
-  let busy = false, missed = false;
+  let busy = false, pendingTexture;
   const history = view.navigationHistory;
   let previous = '';
   function reportHistory() {
@@ -15,7 +15,14 @@ module.exports = function attach(window, channel, start, valid) {
     previous=data;
     writeControl(data);
   }
-  const answer=require('./permissions.cjs')(view,valid,message=>writeControl(JSON.stringify(message)));
+  let question;
+  item.prompt=(operation,value)=>new Promise(resolve=>{
+    const token=require('node:crypto').randomUUID();
+    question={resolve,token};
+    writeControl(JSON.stringify({type:'request',operation,value,token}));
+  });
+  view.once('destroyed',()=>question?.resolve(false));
+  const answer=require('./permissions.cjs')(view,valid,message=>writeControl(JSON.stringify(message)),item.web);
   function writeControl(data) {
     const record = Buffer.alloc(12+Buffer.byteLength(data));
     record.writeUInt32LE(record.length-12,4);
@@ -54,7 +61,12 @@ module.exports = function attach(window, channel, start, valid) {
   const keys = new Set(['shift','control','alt','meta','leftButtonDown']);
   function input(e) {
     if (e.id!==id) return;
-    if (e.type==='permissionResult') return answer(e);
+    if (e.type==='permissionResult') {
+      if(!question || e.token!==question.token)return answer(e);
+      question.resolve(e.ok===true ? true : e.value==='offline'?'offline':false);
+      question=null;
+      return;
+    }
     if (e.type==='back') { if (history.canGoBack()) history.goBack(); return; }
     if (e.type==='forward') { if (history.canGoForward()) history.goForward(); return; }
     if (e.type==='reload') { view.reload(); return; }
@@ -73,8 +85,11 @@ module.exports = function attach(window, channel, start, valid) {
       refresh();
     } else if (e.type==='ack') {
       busy=false;
-      if (missed) view.invalidate();
-      missed=false;
+      if (pendingTexture) {
+        const texture=pendingTexture;
+        pendingTexture=undefined;
+        paint({texture});
+      }
     } else if (e.type==='text') {
       if (typeof e.text==='string' && e.text.length<=4096) view.insertText(e.text);
     } else {
@@ -90,12 +105,24 @@ module.exports = function attach(window, channel, start, valid) {
   }
   input({...start,type:'resize'});
   let storage = Buffer.alloc(0);
-  window.once('closed',()=>{ clearTimeout(retry); storage=Buffer.alloc(0); });
+  window.once('closed',()=>{
+    clearTimeout(retry);
+    pendingTexture?.release();
+    pendingTexture=undefined;
+    storage=Buffer.alloc(0);
+  });
   view.setFrameRate(60);
-  view.on('paint',({texture})=>{
+  // An invalidate after dropping a static page's final frame may have no
+  // damage to repaint. Keep just the newest texture until the host is ready.
+  view.on('paint',paint);
+  function paint({texture}){
     if (!texture) return;
+    if (busy) {
+      pendingTexture?.release();
+      pendingTexture=texture;
+      return;
+    }
     try {
-      if (busy) { missed=true; return; }
       const {handle,visibleRect,widgetType,pixelFormat}=texture.textureInfo;
       const {width,height}=visibleRect;
       if (widgetType!=='frame' || pixelFormat!=='bgra' ||
@@ -113,7 +140,7 @@ module.exports = function attach(window, channel, start, valid) {
       channel.write(header);
       channel.write(storage.subarray(0,bytes));
     } finally { texture.release(); }
-  });
+  }
   view.focus();
   return input;
 };

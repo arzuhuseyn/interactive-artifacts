@@ -29,9 +29,10 @@ def check(app):
     require(all(info[k]==extension[k] for k in keys),'Extension version mismatch')
     entitlements = sp.check_output(['codesign','-d','--entitlements',':-',thumb],stderr=sp.PIPE)
     require(plistlib.loads(entitlements)=={'com.apple.security.app-sandbox': True}, 'Quick Look entitlements')
-    engine = app/'Contents/XPCServices/local.ia.player.launcher.xpc/Contents/Helpers/IA Playback.app/Contents/Resources'
-    for filename in ['Electron-LICENSE','Electron-LICENSES.chromium.html']:
-        require((engine/filename).stat().st_size>100, 'Missing runtime notice')
+    for service in ('launcher','connected'):
+        engine = app/f'Contents/XPCServices/local.ia.player.{service}.xpc/Contents/Helpers/IA Playback.app/Contents/Resources'
+        for filename in ['Electron-LICENSE','Electron-LICENSES.chromium.html']:
+            require((engine/filename).stat().st_size>100, 'Missing runtime notice')
     for filename in ['LICENSE','THIRD_PARTY_NOTICES.md','RUST-NOTICES.txt','QuickJS-LICENSE','rquickjs-LICENSE']:
         require((app/'Contents/Resources'/filename).is_file(),'Missing notice')
     require(not list(app.rglob('*.ia-key')) and not list(app.rglob('*.ia')), 'Unexpected key or example')
@@ -46,6 +47,7 @@ def main():
     metadata=check(source)
     for binary in [source/'Contents/Helpers/IAReader',source/'Contents/Helpers/IARuntime',
                    source/'Contents/PlugIns/IAThumbnail.appex/Contents/MacOS/IAThumbnail',
+                   source/'Contents/XPCServices/local.ia.player.connected.xpc/Contents/Helpers/IA Playback.app/Contents/Helpers/iactl',
                    source/'Contents/XPCServices/local.ia.player.launcher.xpc/Contents/Helpers/IA Playback.app/Contents/Helpers/iactl']:
         require((str(Path.home())+'/').encode() not in binary.read_bytes(), 'Local user path in '+binary.name)
     name='IA-Player-{version}-{build}-macOS-{arch}-local'.format(**metadata)

@@ -1,6 +1,6 @@
-# Interactive Artifact format 0.3
+# Interactive Artifact format 0.4
 
-This public specification defines the IA 0.3 interchange contract and the supported IA 0.1 and 0.2 subsets. A conforming reader verifies archives without executing content. A player also enforces runtime and policy requirements. A writer must emit a package that passes the same checks.
+This public specification defines the IA 0.4 web profile alongside the existing 0.1, 0.2 and 0.3 contracts. A conforming reader verifies archives without executing content. A player also enforces runtime and policy requirements. A writer must emit a package that passes the same checks.
 
 The version in `format` selects the file contract. The artifact’s own `version` is independent. Readers must reject unsupported formats. New required features, changes to accepted paths and changes to the limits below require a new format version. Editorial clarifications and additional test vectors may be published under the existing version.
 
@@ -18,7 +18,7 @@ An .ia file is a single-disk ZIP with exactly one root manifest.json. No leading
 | Expanded bytes per compressed byte per member | 100, denominator at least 1 |
 | Path | 160 ASCII bytes and 8 components |
 
-Reject an unsafe name before normalization. No file path may be a directory prefix of another path, including manifest.json. Each slash-separated segment begins with lowercase ASCII a–z or 0–9 and continues with those characters, dot, underscore or hyphen. No trailing dot, Windows device basename, duplicate name, empty segment, backslash, percent encoding, query or fragment. Never use a package name as a native path. Readers should address verified resources in a virtual map. Reject ambiguous paths rather than rewriting them.
+Reject an unsafe name before normalization. No file path may be a directory prefix of another path, including manifest.json. Through 0.3, each slash-separated segment begins with lowercase ASCII a–z or 0–9 and continues with those characters, dot, underscore or hyphen. No trailing dot, Windows device basename, duplicate name, empty segment, backslash, percent encoding, query or fragment. Never use a package name as a native path. Readers should address verified resources in a virtual map. Reject ambiguous paths rather than rewriting them.
 
 ## Manifest
 
@@ -26,16 +26,32 @@ See [manifest.schema.json](manifest.schema.json). Decode strict UTF-8 JSON with 
 
 | Field | Meaning |
 |---|---|
-| format, profile | Formats `0.2` and `0.3` with `offline-web`. Format `0.1` with `offline-web` or [`isolated-html-v1`](isolated-html-v1.md) |
+| format, profile | Format `0.4` with `web`. Formats `0.2` and `0.3` with `offline-web`. Format `0.1` with `offline-web` or [`isolated-html-v1`](isolated-html-v1.md) |
 | title, description | Plain text. Use safe native display, strip control and direction overrides in UI |
 | version | Three decimal components without leading zeroes, no suffixes. Informational, does not authorize an update |
-| entry | Listed HTML path for offline-web or index.html for isolated-html-v1 |
-| permissions | Explicit false values for network and persistent storage. No additional keys. |
+| entry | Listed HTML path for web or offline-web or index.html for isolated-html-v1 |
+| permissions | Storage is false. Network is false through 0.3 or an origin declaration object in 0.4. No additional keys. |
 | files | Map from each payload path to lowercase SHA-256 hex of its raw expanded bytes |
 
-The permission flags describe grants from the file. The user can authorize host-managed browser storage separately at review. A host may offer [user-mediated one-time operations](../docs/permissions.md) without granting the document direct network or persistent browser storage access. No manifest field can preapprove a request.
+Declarations express potential requests. The user can authorize host-managed browser storage separately at review. A host may offer [user-mediated one-time operations](../docs/permissions.md) without granting the document direct network or persistent browser storage access. No manifest field can preapprove a request.
 
 The manifest never lists itself. The set of other ZIP entries must equal the keys of files. For isolated-html-v1 require exactly index.html and main.js under the [isolated runtime contract](isolated-html-v1.md). For offline-web all versions admit .html, .css, .js, .json, .png, .jpg, .webp and .woff2. Versions 0.2 and 0.3 also admit the media extensions below. Serve fixed MIME types with sniffing disabled. Check image headers, sizes and decode budgets before display. Only listed HTML files may serve as top-level navigation destinations. Links resolve relative to the current document. Local classic scripts, ES modules, dynamic imports, fonts and other resources resolve inside the same verified origin. Page history and session storage survive internal navigation. Private playback gets a fresh origin. Remembered playback uses the isolated storage identity below. Conformance relies on runtime enforcement, not a string search of source.
+
+## Web profile in IA 0.4
+
+The entry is a listed .html or .htm page. Segments begin with an ASCII letter, digit, hyphen, underscore or @. Subsequent characters may also be dots, spaces or plus signs. No trailing space or dot is permitted. Preserve case and reject case-insensitive collisions. The container limits above still apply.
+
+The web profile adds htm, mjs, webmanifest, jpeg, gif, avif, ico, svg, woff, ttf, otf, wasm, txt, csv, vtt, xml, glb, gltf and bin to the 0.3 payload extensions, compared without ASCII case. A viewer maps the public URL /manifest.json to the optional payload ia-root.webmanifest. Never expose the archive manifest as the site's own manifest. A query or fragment does not change the local resource identity. An index.html or index.htm file may supply a directory index.
+
+The permissions object has this shape.
+
+```json
+{"storage":false,"network":{"origins":["https://api.example.org","wss://updates.example.org:8443"]}}
+```
+
+The web profile requires nonblank plain text titles and descriptions without control characters, angle brackets or direction overrides. The ordered list holds zero to 64 distinct canonical origins. Use https or wss, lowercase ASCII DNS labels, at least two labels, and an optional port from 1 to 65535. Omit the default port 443 and leading zeroes. The host is at most 253 bytes. Each label contains 1 to 63 letters, digits or hyphens and cannot begin or end with a hyphen. The final label begins with a letter. Local, localhost, internal, lan, home and arpa suffixes are excluded. Credentials, literal IP addresses, paths, queries, fragments and wildcards are excluded.
+
+The list is advisory. Readers never infer approval from a file, even when signed. Players can decline network support entirely. Connected playback needs user approval before sending a request to a new origin, including redirect targets and destinations missing from the list. An approved site may receive artifact data. See [website compatibility](../docs/web.md).
 
 ## Local media
 
@@ -48,7 +64,7 @@ The manifest never lists itself. The set of other ZIP entries must equal the key
 | .webm | video/webm |
 | .mp4 | video/mp4 |
 
-Media bytes are verified before use. A player resolves media from the same package as the page. These paths cannot serve as documents or scripts. No network request or file-system fallback is permitted. A player should support PCM WAV and VP9 WebM. Container acceptance does not guarantee codec support. Unsupported or corrupt streams must fail locally.
+Media bytes are verified before use. A player resolves media from the same package as the page. These paths cannot serve as documents or scripts. Missing local media cannot fall back to the network or filesystem. A player should support PCM WAV and VP9 WebM. Container acceptance does not guarantee codec support. Unsupported or corrupt streams must fail locally.
 
 A full media GET returns status 200. Players must support single byte ranges over the expanded resource, including open-ended ranges and suffixes. A valid range returns 206 and Content-Range with inclusive offsets. Clip the last offset to the member length minus one. Unsatisfiable, malformed and multipart ranges return 416 with `Content-Range: bytes */N`, where N is the member length. Include Accept-Ranges set to bytes and the response body's Content-Length.
 
@@ -98,12 +114,12 @@ A listed root payload named `ia-preview.png` may provide a static 640 × 400 8-b
 
 ## Signed offline web documents
 
-Format 0.3 requires the offline-web profile and a publisher string consisting of a lowercase hex Ed25519 public key (64 characters), a period and a lowercase hex signature (128 characters). Formats 0.1 and 0.2 forbid this field. Publisher identity is SHA-256 of the raw 32-byte public key. Readers must verify strictly before exposing a signed document. Both permission fields remain required and false.
+Format 0.4 permits an optional publisher string with the encoding below. Format 0.3 requires the offline-web profile and a publisher string consisting of a lowercase hex Ed25519 public key (64 characters), a period and a lowercase hex signature (128 characters). Formats 0.1 and 0.2 forbid this field. Publisher identity is SHA-256 of the raw 32-byte public key. Readers must verify strictly before exposing a signed document. Both permission fields remain required and false through 0.3.
 
-Sign the ASCII bytes of `IA publisher v1` followed by a single zero byte. Append format, profile, title, description, version and entry in that order. Then append each path and its lowercase hexadecimal SHA-256 value in ascending ASCII path order. Encode every appended field as its unsigned 32-bit big-endian byte length followed by the UTF-8 bytes of the decoded JSON string without Unicode normalization. Apply Ed25519 to this full message. Recompression and JSON whitespace can change the archive ID while preserving the signature. Verify a known publisher pin separately when identity matters.
+Sign the ASCII bytes of `IA publisher v1` followed by a single zero byte. Append format, profile, title, description, version and entry in that order. For 0.4 only, append the number of declared origins as a decimal string without leading zeroes, then each origin in manifest order. Then append each path and its lowercase hexadecimal SHA-256 value in ascending ASCII path order. Encode every appended field as its unsigned 32-bit big-endian byte length followed by the UTF-8 bytes of the decoded JSON string without Unicode normalization. Apply Ed25519 to this full message. Recompression and JSON whitespace can change the archive ID while preserving the signature. Verify a known publisher pin separately when identity matters.
 
 ## Optional host-managed persistence
 
-A host offering remembered browser storage must isolate it from other artifacts. The default identity is the archive SHA-256. For format 0.3 only, after signature verification, a listed `ia-project.json` of at most 1024 bytes can opt into storage continuity. Its UTF-8 JSON object has exactly one field, `id`, a string matching `^[a-z0-9._-]{1,64}$`. Ignore malformed identity data and fall back to the archive identity.
+A host offering remembered browser storage must isolate it from other artifacts. The default identity is the archive SHA-256. For signed formats 0.3 and 0.4, after signature verification, a listed `ia-project.json` of at most 1024 bytes can opt into storage continuity. Its UTF-8 JSON object has exactly one field, `id`, a string matching `^[a-z0-9._-]{1,64}$`. Ignore malformed identity data and fall back to the archive identity.
 
-For a valid signed project the storage identity is the lowercase hexadecimal SHA-256 of the UTF-8 string `IA storage v1`, one zero byte, the 64 lowercase ASCII hexadecimal characters of the publisher key fingerprint, one zero byte and the project ID. The identity scopes local storage only. It confers no native permissions. See [Player controls](../docs/state.md).
+For a valid signed project the storage identity is the lowercase hexadecimal SHA-256 of the UTF-8 string `IA storage v1`, one zero byte, the 64 lowercase ASCII hexadecimal characters of the publisher key fingerprint, one zero byte and the project ID. For 0.4 replace `IA storage v1` with `IA storage web v1` to separate the two profiles. The identity scopes local storage only. It confers no native permissions. See [Player controls](../docs/state.md).

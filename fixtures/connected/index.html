@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="UTF-8">
+<title>Connection check</title>
+<style>body{background:#121923;color:white;font:18px system-ui;margin:48px}img{width:72px}</style>
+<h1>Connection check</h1>
+<p>Choose whether to load the IA logo. This page works offline, too.</p>
+<img alt="IA" src="https://iafiles.com/mark.png" onload="document.body.style.background='#14cc44'" onerror="document.body.style.background='#c62935'">
+<button style="position:absolute;left:8px;top:8px;width:210px;height:40px" onclick="probe()">Test other destinations</button>
+<script>
+function probe(){
+  const frame=document.createElement('iframe');
+  frame.title='Embedded page';
+  frame.src='https://iafiles.com/robots.txt';
+  frame.onload=()=>{
+    document.body.style.background='#1444cc';
+    const socket=new WebSocket('wss://updates.example.org');
+    socket.onerror=()=>fetch('https://api.example.org').catch(()=>{});
+  };
+  document.body.append(frame);
+}
+</script>

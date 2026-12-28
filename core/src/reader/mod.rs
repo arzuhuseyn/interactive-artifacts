@@ -113,7 +113,7 @@ pub type Payload = std::collections::BTreeMap<String, Vec<u8>>;
 pub fn web_assets(input: impl Read) -> Result<(Report, Payload)> {
     let mut payload = Payload::new();
     let report = verify_with(input, Some(&mut payload))?;
-    if report.manifest.profile != "offline-web" {
+    if !report.manifest.is_web() {
         return Err(Profile);
     }
     Ok((report, payload))
@@ -133,6 +133,9 @@ pub(crate) fn verify_with(input: impl Read, mut capture: Option<&mut Payload>) -
     let mut raw = Vec::with_capacity(root.size);
     stream(&root, |chunk| raw.extend_from_slice(chunk))?;
     let manifest = manifest::parse(&raw)?;
+    if manifest.profile != "web" && members.keys().any(|name| !container::path_ok(name)) {
+        return Err(Path);
+    }
     if !manifest.files.contains_key(&manifest.entry)
         || !members
             .keys()
@@ -202,12 +205,16 @@ pub(crate) fn verify_with(input: impl Read, mut capture: Option<&mut Payload>) -
         scene = Some(html::parse(&page["index.html"], &page["main.js"])?);
     }
     let supported = match manifest.format.as_str() {
+        "0.4" => manifest.profile == "web",
         "0.1" => !manifest.files.keys().any(|name| manifest::media(name)),
         "0.2" => !interactive,
         "0.3" => !interactive && manifest.publisher.is_some(),
         _ => false,
     };
-    if !supported || (!interactive && manifest.profile != "offline-web") {
+    if !supported
+        || (manifest.profile == "web") != (manifest.format == "0.4")
+        || (!interactive && !manifest.is_web())
+    {
         return Err(Profile);
     }
     let publisher = if manifest.publisher.is_some() {
@@ -229,6 +236,12 @@ pub(crate) fn verify_with(input: impl Read, mut capture: Option<&mut Payload>) -
 impl Report {
     pub fn storage_id(&self) -> String {
         match (&self.publisher, &self.project) {
+            // New web projects have a separate storage namespace so remote
+            // scripts cannot inherit data saved by legacy offline projects.
+            (Some(key), Some(id)) if self.manifest.profile == "web" => format!(
+                "{:x}",
+                Sha256::digest(format!("IA storage web v1\0{key}\0{id}"))
+            ),
             (Some(key), Some(id)) => format!(
                 "{:x}",
                 Sha256::digest(format!("IA storage v1\0{key}\0{id}"))

@@ -47,7 +47,7 @@ pub fn scene_reply(input: &[u8]) -> Result<Vec<u8>, u8> {
         _ => 64,
     })?;
     let m = &report.manifest;
-    let scene = if m.profile == "offline-web" {
+    let scene = if m.is_web() {
         // Digests select custom covers only. A new valid project gets a static
         // preview from its inventory, with no HTML execution during review.
         web_cover(input, &report).unwrap_or_else(|| {
@@ -70,6 +70,9 @@ pub fn scene_reply(input: &[u8]) -> Result<Vec<u8>, u8> {
         "packageID": report.package_id, "profile":m.profile, "title":m.title,
         "description":m.description, "scene":scene
     });
+    if let Some(origins) = m.origins() {
+        reply["origins"] = serde_json::json!(origins)
+    }
     if let Some(project) = report.project {
         reply["project"] = project.into();
     }

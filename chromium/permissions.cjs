@@ -1,8 +1,8 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const operations=new Set(['storage.read','storage.write','clipboard.read','clipboard.write',
-  'file.open','file.save','video.embed','network.get','camera.photo','microphone.clip']);
-module.exports=function bind(view,valid,send){
+  'file.open','file.save','file.pick','file.download','video.embed','network.get','camera.photo','microphone.clip']);
+module.exports=function bind(view,valid,send,forms=false){
   let pending, requests=[];
   function finish(ok=false,value=''){
     const current=pending;
@@ -22,7 +22,9 @@ module.exports=function bind(view,valid,send){
     const frame=event.senderFrame;
     requests=requests.filter(time=>Date.now()-time<60000);
     if (!frame || frame!==view.mainFrame || !valid(frame.url) || pending ||
-        !operations.has(operation) || typeof value!=='string' || Buffer.byteLength(value)>8192 ||
+        (!forms && (operation==='file.pick'||operation==='file.download')) ||
+        !operations.has(operation) || typeof value!=='string' ||
+        (operation==='file.download' ? (value.length>1398200 || !/^(?:txt|json|csv|png|jpg|webp|pdf):[A-Za-z0-9+/]*={0,2}$/.test(value)) : Buffer.byteLength(value)>8192) ||
         requests.length>=12) return {ok:false};
     requests.push(Date.now());
     return new Promise(resolve=>{

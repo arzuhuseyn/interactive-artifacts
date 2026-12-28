@@ -44,7 +44,7 @@ seen = set()
 titles = set()
 for page in site.glob('*.html'):
     head = Head(page).fields
-    if page.name in ('frame.html', 'afterimage.html', 'video.html'):
+    if page.name in ('frame.html', 'web-frame.html', 'connected-frame.html', 'afterimage.html', 'video.html'):
         assert head['robots'] == 'noindex'
         continue
     url = base + ('' if page.name == 'index.html' else page.name)

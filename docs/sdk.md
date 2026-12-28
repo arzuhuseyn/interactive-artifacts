@@ -39,3 +39,7 @@ button.onclick = async () => {
 ```
 
 The host may decline any call. Request only the exact data needed for this action. The permissions reference lists accepted operations, limits and result types. Save ordinary progress with localStorage or IndexedDB in the desktop Player.
+
+## Existing frontend builds
+
+Set `profile` to `web` for IA 0.4 in a web authoring request. Provide the public HTML, CSS, JS and assets. The optional `origins` array lists canonical HTTPS or WSS origins for review. The tools do not grant access or contact those sites. Omit the profile for the legacy offline-web defaults.

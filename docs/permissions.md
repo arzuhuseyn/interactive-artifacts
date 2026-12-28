@@ -1,5 +1,7 @@
 # Player permissions
 
+See [web projects](web.md) for IA 0.4 per-origin approval, standard file inputs, capture and download controls. The following limits apply to explicit native API requests.
+
 The review controls [browser persistence](state.md). Only individual external videos can have saved grants. Browser requests for external resources and device access remain blocked. An artifact can ask the native Player to perform a single action. Review the full destination or text and deny anything unexpected. A URL may contain information the artifact wants to send. Once you share data, the artifact can use it in the current session and include it in later requests.
 
 Move the pointer to the top edge during playback. Use the **Access** shield to unblock operations or clear the browser profile and the exact file’s native note. **Deny** rejects one request. **Block for session** rejects further requests of that kind until unblocked or playback ends. **Allow once** runs only the displayed operation. Camera and microphone may also need macOS approval. Closing the document cancels pending requests. Completed actions cannot be undone by closing.
@@ -41,7 +43,7 @@ Add a static player iframe to a packaged HTML page. Replace the sample IDs with 
 <button type="button" data-ia-video="https://player.vimeo.com/video/123456789">Watch lesson</button>
 ```
 
-The macOS Player and Web Player replace these controls at page load with local buttons. An actual click requests permission. The Player shows the exact destination. **Allow once** opens a separate video panel on macOS or a dialog in the Web Player. The provider may require another click to start playback. **Block for session** stops all further video requests until you stop playback. On macOS you can also unblock them in Access.
+In offline mode the macOS Player and Web Player replace these controls at page load with local buttons. An actual click requests permission. The Player shows the exact destination. **Allow once** opens a separate video panel on macOS or a dialog in the Web Player. The provider may require another click to start playback. **Block for session** stops all further video requests until you stop playback. On macOS you can also unblock them in Access.
 
 **Always allow this video for this file** saves the exact URL against the file's SHA-256 digest. The next click on that video can connect without another prompt. Edits and different videos need their own approval. Choose **Forget video permissions** in the Mac Access menu or above the Web Player canvas to remove saved approvals for the file. Close an open video to stop that stream. Private playback on Mac ignores saved grants. Browser grants use the host site's local storage and survive Stop when available. They are separate from temporary artifact storage.
 

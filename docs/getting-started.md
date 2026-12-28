@@ -1,6 +1,6 @@
 # Build your first artifact
 
-An Interactive Artifact is an offline web project in one file. Author ordinary HTML, CSS and JavaScript. Keep the editable folder. Give readers the resulting `.ia` file. No IA library is needed for rendering or local progress.
+An Interactive Artifact packages a frontend in one file. Already have a website? [Package its public build or import a URL](web.md). Author ordinary HTML, CSS and JavaScript. Keep the editable folder. Give readers the resulting `.ia` file. No IA library is needed for rendering or local progress.
 
 ## A counter in five minutes
 

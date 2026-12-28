@@ -64,10 +64,10 @@ def build():
         source=resources/'app'
         source.mkdir()
         modules = ['session.cjs','surface.cjs','wire.cjs'] if EMBEDDED else ['test.cjs','checks.cjs','storage-test.cjs']
-        for name in ['main.cjs','storage.cjs','range.cjs','preload.cjs','permissions.cjs','package.cjs','limits.cjs','reviewed.json',*modules]:
+        for name in ['main.cjs','network.cjs','storage.cjs','range.cjs','preload.cjs','permissions.cjs','package.cjs','limits.cjs','reviewed.json',*modules]:
             shutil.copyfile(LAB/name,source/name)
         (source/'preload.cjs').write_text((ROOT/'site/video.js').read_text()+'\n'+(LAB/'preload.cjs').read_text())
-        (source/'package.json').write_text(json.dumps({'name':'ia-playback' if EMBEDDED else 'ia-chromium-lab','version':'0.3.0','main':'main.cjs'}))
+        (source/'package.json').write_text(json.dumps({'name':'ia-playback' if EMBEDDED else 'ia-chromium-lab','version':'0.4.0','main':'main.cjs'}))
         if not EMBEDDED:
             for kind in ('react','vue'):
                 with tempfile.TemporaryDirectory() as work:
@@ -76,6 +76,7 @@ def build():
                     sp.run([command,'init','--template',kind,project],check=True)
                     sp.run([command,'pack',project],check=True)
                     shutil.copyfile(project.with_suffix('.ia'),resources/(kind+'.ia'))
+            shutil.copyfile(ROOT/'fixtures/public-site.ia',resources/'public-site.ia')
             shutil.copyfile(ROOT/'fixtures/videos.ia',resources/'videos.ia')
             shutil.copyfile(ROOT/'fixtures/counter.ia' ,resources/'counter.ia')
             shutil.copyfile(ROOT/'examples/print-run.ia',resources/'print-run.ia')

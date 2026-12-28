@@ -33,15 +33,18 @@ app.once('quit', () => {
 app.setPath('userData', scratch);
 app.setPath('sessionData', scratch);
 app.enableSandbox();
-if (windowsPlayer) {
+const onlineEngine=embedded && process.argv.includes('--ia-connected');
+if (windowsPlayer || onlineEngine) {
+  app.commandLine.appendSwitch('dns-prefetch-disable');
+  app.commandLine.appendSwitch('disable-features','PreconnectToSearch,SpeculationRulesPrefetch,Prerender2');
   app.commandLine.appendSwitch('force-webrtc-ip-handling-policy','disable_non_proxied_udp');
-  app.commandLine.appendSwitch('host-resolver-rules','MAP * ~NOTFOUND');
+  app.commandLine.appendSwitch('host-resolver-rules','MAP * ~NOTFOUND, EXCLUDE 127.0.0.1');
   app.commandLine.appendSwitch('disable-quic');
 }
 
 if (embedded) {
   app.on('render-process-gone', () => app.exit(1));
-  process.on('unhandledRejection', () => app.exit(1));
+  process.on('unhandledRejection', error => {console.error(error);app.exit(1);});
 }
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('js-flags','--max-old-space-size=96');
@@ -50,15 +53,19 @@ protocol.registerSchemesAsPrivileged([{ scheme:'ia-lab', privileges:{ standard:t
 app.on('window-all-closed', () => { if (!test && !embedded) app.quit(); });
 const windows = new Map();
 
-async function openPackage(key, fixture, attach, mode) {
+async function openPackage(key, fixture, attach, mode, ask=false) {
   const existing = windows.get(key);
   if (existing) { existing.window.focus(); return existing; }
   const pkg = (stateTest || windowsPlayer || embedded || capture)
     ? fixture : (test && fixture ? verifiedAssets(fixture) : assets(key));
   const {files,entry} = pkg;
+  if(onlineEngine && !pkg.web)throw Error('Connected engine requires IA web');
+  const online=pkg.web && (onlineEngine || (windowsPlayer && ask));
+  const network=require('./network.cjs');
+  const access=online ? new network.Access((op,url)=>item.prompt(op,url)) : null;
   const {id,partition,persistent}=storage.open(pkg,mode,test && key==='waves' ? 'storage-check' : undefined);
   const base = 'ia-lab://' + id + '/';
-  const lookup = routes(base,files);
+  const lookup = routes(base,files,pkg.web);
 
   partition.setPermissionRequestHandler((_contents,_permission,answer) => answer(false));
   partition.setPermissionCheckHandler(() => false);
@@ -66,10 +73,17 @@ async function openPackage(key, fixture, attach, mode) {
   partition.setDisplayMediaRequestHandler((_request,callback)=>callback({}));
   const denyDownload=event=>event.preventDefault();
   partition.on('will-download',denyDownload);
-  partition.webRequest.onBeforeRequest((request, done) => {
-    done({cancel: !lookup(request)});
-  });
-  const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  const filter=(request, done) => {
+    if(lookup(request) || (pkg.web && /^(blob:ia-lab:|data:)/.test(request.url) && !['mainFrame','subFrame'].includes(request.resourceType)))return done({});
+    if(!access)return done({cancel:true});
+    access.check(request).then(ok=>done({cancel:!ok}),()=>done({cancel:true}));
+  };
+  partition.webRequest.onBeforeRequest(filter);
+  const policy = online
+    ? "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; font-src 'self' data: https:; connect-src 'self' blob: https: wss:; worker-src 'self' blob:; frame-src 'self' https:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
+    : pkg.web
+    ? "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   partition.protocol.handle('ia-lab', request => {
     const file = lookup({url:request.url,method:request.method,
       resourceType:request.mode==='navigate' ? 'mainFrame' : 'resource'});
@@ -79,7 +93,7 @@ async function openPackage(key, fixture, attach, mode) {
     return new Response(part.body, {status:part.status,headers:{
       ...part.headers,
       'Content-Type':file.type, 'Content-Security-Policy':policy,
-      'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-store'
+      'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-store'
     }});
   });
   const window = new BrowserWindow({
@@ -88,7 +102,7 @@ async function openPackage(key, fixture, attach, mode) {
     ...(windowsPlayer ? {title:'IA Player · Offline',icon:path.join(app.getAppPath(),'mark.png')} : {}),
     ...(capture ? {width:1024,height:640,useContentSize:true,frame:false,skipTaskbar:true} : {}),
     show:false, backgroundColor:'#0a101d',
-    webPreferences:{ preload:windowsPlayer || capture ? undefined : path.join(app.getAppPath(),'preload.cjs'), offscreen:embedded ? {useSharedTexture:true} : false, backgroundThrottling:!embedded && !capture, session:partition, sandbox:true, contextIsolation:true, nodeIntegration:false,
+    webPreferences:{ additionalArguments:[...(online?['--ia-connected']:[]),...(pkg.web&&embedded?['--ia-forms']:[])], preload:windowsPlayer || capture ? undefined : path.join(app.getAppPath(),'preload.cjs'), offscreen:embedded ? {useSharedTexture:true} : false, backgroundThrottling:!embedded && !capture, session:partition, sandbox:true, contextIsolation:true, nodeIntegration:false,
       webSecurity:true, webviewTag:false, devTools:false, disableDialogs:true, navigateOnDragDrop:false }
   });
   const contents = window.webContents;
@@ -97,16 +111,20 @@ async function openPackage(key, fixture, attach, mode) {
   contents.setWindowOpenHandler(() => ({action:'deny'}));
   for (const name of ['will-navigate','will-frame-navigate']) {
     contents.on(name, event=>{
-      if (!event.isMainFrame || !lookup({url:event.url,method:'GET',resourceType:'mainFrame'}))
+      if(!event.isMainFrame && online && network.destination(event.url))return;
+      if ((!event.isMainFrame && !pkg.web) || !lookup({url:event.url,method:'GET',resourceType:'mainFrame'}))
         event.preventDefault();
     });
   }
-  for (const name of ['will-redirect','will-attach-webview'])
-    contents.on(name, event => event.preventDefault());
+  contents.on('will-redirect',event=>{
+    if(!online || event.isMainFrame || !network.destination(event.url))event.preventDefault();
+  });
+  contents.on('will-attach-webview', event => event.preventDefault());
   window.on('page-title-updated', event => event.preventDefault());
-  const item = { window, base, partition };
+  const item = { window, base, partition, web:pkg.web, waitingForAccess:()=>access?.waiting===true };
   windows.set(key,item);
   window.once('closed',()=>{
+    access?.close();
     windows.delete(key);
     partition.protocol.unhandle('ia-lab');
     partition.webRequest.onBeforeRequest((_request,done)=>done({cancel:true}));
@@ -115,8 +133,13 @@ async function openPackage(key, fixture, attach, mode) {
     if(persistent) partition.flushStorageData();
     else partition.clearStorageData().catch(()=>{});
   });
-  if (attach) attach(window,url=>!!lookup({url,method:'GET',resourceType:'mainFrame'}));
+  if (attach) attach(window,url=>!!lookup({url,method:'GET',resourceType:'mainFrame'}),item);
   try {
+    if(access){
+      await network.connect(partition,access,app);
+      partition.webRequest.onBeforeRequest(filter);
+      if(window.isDestroyed())return item;
+    }
     if (mode) await storage.configure(contents,base,mode==='reset');
     if (!window.isDestroyed()) await window.loadURL(base+entry);
   } catch(error) {
@@ -133,7 +156,7 @@ async function launch() {
   if(stateTest) return require('./storage-test.cjs')(openPackage,stateTest.split('=')[1]);
   if (windowsPlayer) {
     try { await require('./windows.cjs').start(openPackage); }
-    catch { require('electron').dialog.showErrorBox('IA Player','Unable to open this local offline artifact. Check its format and signature.'); app.quit(); }
+    catch { require('electron').dialog.showErrorBox('IA Player','Unable to open this artifact. Check its signature or update IA Player for newer formats.'); app.quit(); }
     return;
   }
   if (capture) {

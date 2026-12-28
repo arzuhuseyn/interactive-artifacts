@@ -2,6 +2,8 @@
 
 Paint a few tiles in [Patchwork](../examples/patchwork.ia), close the file and reopen it. Leave **Remember data on this Mac** on at review. Patchwork restores your drawing with browser storage. The undo list lives in JavaScript memory and starts empty.
 
+The 0.4 web profile uses its own storage namespace. On macOS the offline and connected launchers also have separate sandbox containers. Clear data in the playback mode where you saved it. Origin approvals are tied to the exact archive, even across signed updates.
+
 ## Web APIs
 
 Use the same code as on a website. No SDK, permission bridge or build plugin is required.

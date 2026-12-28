@@ -20,6 +20,7 @@ check: setup
 
 smoke:
 	node tools/smoke.cjs
+	node tools/test_network.cjs
 
 build: setup
 	$(PY) tools/build.py
@@ -44,6 +45,8 @@ test-cli: setup cli
 	node release/test.mjs
 	$(PY) tools/test_reader.py
 	$(PY) tools/test_projects.py
+	$(PY) tools/test_web_profile.py
+	$(PY) tools/test_site_import.py
 	cargo test --locked -p iactl --lib
 	$(PY) tools/test_html.py
 	$(PY) tools/test_assets.py
@@ -56,6 +59,7 @@ test: check verify smoke test-cli
 APP = .build/IA Player.app
 PLAYER_INFO = macos/Info.plist
 
+CONNECTED = $(APP)/Contents/XPCServices/local.ia.player.connected.xpc
 LAUNCHER = $(APP)/Contents/XPCServices/local.ia.player.launcher.xpc
 ACCESS = $(APP)/Contents/XPCServices/local.ia.player.access.xpc
 VIDEO = $(APP)/Contents/Helpers/IA Video.app
@@ -70,6 +74,12 @@ player: chromium-engine
 	cp macos/engine/Info.plist "$(LAUNCHER)/Contents/"
 	$(SWIFTC) -parse-as-library macos/engine/*.swift -o "$(LAUNCHER)/Contents/MacOS/IAEngine"
 	codesign --force --options runtime --sign - --entitlements macos/engine/Launcher.entitlements "$(LAUNCHER)"
+	@if test -d "$(CONNECTED)"; then mv "$(CONNECTED)" "$$(mktemp -d .build/old-engine.XXXXXX)/connected.bundle"; fi
+	mkdir -p "$(CONNECTED)/Contents/MacOS" "$(CONNECTED)/Contents/Helpers"
+	ditto ".build/IA Playback.app" "$(CONNECTED)/Contents/Helpers/IA Playback.app"
+	sed 's/local.ia.player.launcher/local.ia.player.connected/g' macos/engine/Info.plist > "$(CONNECTED)/Contents/Info.plist"
+	cp "$(LAUNCHER)/Contents/MacOS/IAEngine" "$(CONNECTED)/Contents/MacOS/"
+	codesign --force --options runtime --sign - --entitlements macos/engine/Connected.entitlements "$(CONNECTED)"
 	mkdir -p "$(ACCESS)/Contents/MacOS"
 	cp macos/access/Info.plist "$(ACCESS)/Contents/"
 	$(SWIFTC) -parse-as-library macos/access/*.swift -o "$(ACCESS)/Contents/MacOS/IAAccess"
@@ -122,13 +132,14 @@ import-test-app: player
 	mkdir -p "$(IMPORT_TEST)/Contents/MacOS" "$(IMPORT_TEST)/Contents/Helpers" "$(IMPORT_TEST)/Contents/Resources"
 	sed 's/IA Player/IAImportTest/g;s/local.ia.iaplayer/local.ia.importtest/g' macos/Info.plist > "$(IMPORT_TEST)/Contents/Info.plist"
 	@if test -d "$(IMPORT_TEST)/Contents/Helpers/IA Playback.app"; then mv "$(IMPORT_TEST)/Contents/Helpers/IA Playback.app" "$$(mktemp -d .build/old-engine.XXXXXX)/engine.bundle"; fi
+	ditto "$(CONNECTED)" "$(IMPORT_TEST)/Contents/XPCServices/local.ia.player.connected.xpc"
 	ditto "$(LAUNCHER)" "$(IMPORT_TEST)/Contents/XPCServices/local.ia.player.launcher.xpc"
 	ditto "$(VIDEO)" "$(IMPORT_TEST)/Contents/Helpers/IA Video.app"
 	$(SWIFTC) -D IMPORT_TEST -parse-as-library macos/video/*.swift -o "$(IMPORT_TEST)/Contents/Helpers/IA Video.app/Contents/MacOS/IAVideo"
 	codesign --force --options runtime --sign - --entitlements macos/video/Video.entitlements "$(IMPORT_TEST)/Contents/Helpers/IA Video.app"
 	ditto "$(ACCESS)" "$(IMPORT_TEST)/Contents/XPCServices/local.ia.player.access.xpc"
 	cp "$(APP)/Contents/Helpers/IARuntime" "$(APP)/Contents/Helpers/IAReader" "$(IMPORT_TEST)/Contents/Helpers/"
-	cp examples/*.ia fixtures/score.ia fixtures/counter.ia fixtures/access.ia "$(IMPORT_TEST)/Contents/Resources/"
+	cp examples/*.ia fixtures/score.ia fixtures/counter.ia fixtures/access.ia fixtures/connected.ia fixtures/forms.ia "$(IMPORT_TEST)/Contents/Resources/"
 	mkdir -p "$(IMPORT_TEST)/Contents/Resources/publishing"
 	python3 -B tools/test_state.py "$(IMPORT_TEST)/Contents/Resources/publishing"
 	IA_TEST_FIXTURE="$(IMPORT_TEST)/Contents/Resources/publishing/signed.ia" python3 -B tools/test_publishing.py

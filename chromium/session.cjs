@@ -28,9 +28,9 @@ module.exports = function serve(open) {
     // open creates the new window synchronously, before awaiting navigation.
     const session={id:e.id};
     current=session;
-    open('session',pkg,(window,valid)=>{
+    open('session',pkg,(window,valid,item)=>{
       session.window=window;
-      session.input=attach(window,channel,e,valid);
+      session.input=attach(window,channel,e,valid,item);
       session.cancel=require('./limits.cjs').supervise(window.webContents,reason=>{
         if (current!==session) return;
         if (reason==='memory') return app.exit(1);
@@ -40,8 +40,8 @@ module.exports = function serve(open) {
         header.writeUInt32LE(e.id,8);
         channel.write(Buffer.concat([header,data]));
         stop();
-      });
-    },e.storage || 'private').catch(()=>{ if (current===session) app.exit(1); });
+      },undefined,item.waitingForAccess);
+    },e.storage || 'private').catch(error=>{ console.error(error); if (current===session) app.exit(1); });
   }
   const receive = require('./wire.cjs')(handle);
   channel.on('data',chunk=>{

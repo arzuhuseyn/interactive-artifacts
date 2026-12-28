@@ -22,6 +22,7 @@ final class Launcher: NSObject, NSXPCListenerDelegate, EngineProtocol {
     }
 
     func launch(reply:@escaping (Int32,FileHandle?) -> Void) {
+        let online = Bundle.main.bundleIdentifier == "local.ia.player.connected"
         let bundle = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/IA Playback.app")
         var sockets:[Int32] = [-1,-1]
         let executable = bundle.appendingPathComponent("Contents/MacOS/Electron")
@@ -30,6 +31,7 @@ final class Launcher: NSObject, NSXPCListenerDelegate, EngineProtocol {
         let child = FileHandle(fileDescriptor:sockets[1],closeOnDealloc:true)
         let task = Process()
         task.executableURL = executable
+        if online { task.arguments = ["--ia-connected"] }
         task.standardInput = child
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice

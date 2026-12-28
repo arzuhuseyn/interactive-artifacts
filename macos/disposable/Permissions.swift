@@ -3,8 +3,12 @@ import UniformTypeIdentifiers
 
 struct AccessRequest: Identifiable {
     static let labels = [
+        "origin.code":"Load external code, styles or frames for this session",
+        "origin.data":"Exchange data with this site for this session",
         "storage.read":"Read data saved by this version",
         "storage.write":"Save data on this Mac",
+        "file.pick":"Read a file you select (up to 1 MiB)",
+        "file.download":"Save a new file from this page",
         "file.open":"Read one text file you choose",
         "file.save":"Create a new text file you choose",
         "clipboard.read":"Read text from your clipboard",
@@ -15,12 +19,21 @@ struct AccessRequest: Identifiable {
         "network.get":"Send this HTTPS request and read the reply"
     ]
     let id, operation, value: String
+    var download: (String,Data)? {
+        guard operation == "file.download", let sep = value.firstIndex(of:":") else { return nil }
+        let ext = String(value[..<sep])
+        guard ["txt","json","csv","png","jpg","webp","pdf"].contains(ext),
+              let data = Data(base64Encoded:String(value[value.index(after:sep)...])), data.count <= 1048576 else { return nil }
+        return (ext,data)
+    }
+    var isOrigin: Bool { operation.hasPrefix("origin.") }
+    var key: String { operation + " " + value }
     var label: String { Self.labels[operation] ?? "" }
 
     init?(_ message: [String:Any]) {
         guard let id = message["token"] as? String, UUID(uuidString:id) != nil,
               let operation = message["operation"] as? String, Self.labels[operation] != nil,
-              let value = message["value"] as? String, value.utf8.count <= 8192 else { return nil }
+              let value = message["value"] as? String, value.utf8.count <= (operation == "file.download" ? 1398200 : 8192) else { return nil }
         self.id = id
         self.operation = operation
         self.value = value
@@ -28,6 +41,17 @@ struct AccessRequest: Identifiable {
 }
 
 extension Playback {
+    var originKey: String { "ia.origins." + digest }
+    func forgetOrigins() {
+        originGrants.removeAll()
+        UserDefaults.standard.removeObject(forKey:originKey)
+    }
+    func rememberOrigin(_ item: AccessRequest) {
+        guard item.isOrigin, request?.id == item.id, online, remembersData, originGrants.count < 64 else { return }
+        originGrants.insert(item.key)
+        UserDefaults.standard.set(Array(originGrants),forKey:originKey)
+        finishAccess(item,"")
+    }
     var stateKey: String { "ia.state." + digest }
     var videoKey: String { "ia.videos." + digest }
     func forgetVideos() {
@@ -35,6 +59,7 @@ extension Playback {
         UserDefaults.standard.removeObject(forKey:videoKey)
     }
     func clearData() {
+        forgetOrigins()
         forgetVideos()
         UserDefaults.standard.removeObject(forKey:stateKey)
     }
@@ -86,9 +111,21 @@ extension Playback {
             if let request, message["token"] as? String == request.id { cancelAccess() }
             return
         }
-        guard request == nil, !digest.isEmpty, let item = AccessRequest(message) else { return }
+        guard !digest.isEmpty, let item = AccessRequest(message) else { return }
+        guard request == nil else {
+            send(["type":"permissionResult","token":item.id,"ok":false,"value":""])
+            return
+        }
         request = item
+        if item.isOrigin {
+            guard online, item.value.utf8.count <= 267,
+                  item.value.range(of:"^(https|wss)://[a-z0-9.-]+[.][a-z][a-z0-9-]*(:[0-9]{1,5})?$",options:.regularExpression) != nil
+            else { finishAccess(item,nil); return }
+            if remembersData && originGrants.contains(item.key) { finishAccess(item,"") }
+            return
+        }
         if (!remembersData && item.operation.hasPrefix("storage.")) || blocked.contains(item.operation) ||
+            (item.operation == "file.download" && item.download == nil) ||
             (item.operation == "network.get" && AccessURL.parse(item.value) == nil) ||
             (item.operation == "video.embed" && VideoTarget(item.value) == nil) { finishAccess(item,nil); return }
         if item.operation == "video.embed", remembersData, videoGrants.contains(item.value) {
@@ -102,6 +139,7 @@ extension Playback {
     }
     func approve(_ item: AccessRequest) {
         guard request?.id == item.id, !processing else { return }
+        if item.isOrigin { finishAccess(item,""); return }
         if item.operation == "video.embed" { showVideo(item,remember:false); return }
         processing = true
         let value = item.value
@@ -116,6 +154,36 @@ extension Playback {
         case "clipboard.write":
             NSPasteboard.general.clearContents()
             if NSPasteboard.general.setString(value,forType:.string) { result = "" }
+        case "file.pick":
+            let panel = NSOpenPanel()
+            panel.resolvesAliases = false
+            if panel.runModal() == .OK, request?.id == item.id, let url = panel.url,
+               (try? url.resourceValues(forKeys:[.volumeIsLocalKey]).volumeIsLocal) == true {
+                let fd = open(url.path,O_RDONLY | O_NONBLOCK | O_NOFOLLOW)
+                if fd >= 0 {
+                    let file = FileHandle(fileDescriptor:fd,closeOnDealloc:true)
+                    var info = stat()
+                    if fstat(fd,&info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 1048576,
+                       let bytes = try? file.read(upToCount:1048577) ?? Data(), bytes.count == info.st_size {
+                        let record = ["name":url.lastPathComponent,"data":bytes.base64EncodedString(),
+                                      "type":UTType(filenameExtension:url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"]
+                        if let json = try? JSONSerialization.data(withJSONObject:record,options:.withoutEscapingSlashes) {
+                            result = String(data:json,encoding:.utf8)
+                        }
+                    }
+                }
+            }
+        case "file.download":
+            if let (ext,data) = item.download, let type = UTType(filenameExtension:ext) {
+                let panel = NSSavePanel()
+                panel.allowedContentTypes = [type]
+                panel.nameFieldStringValue = "Export." + ext
+                if panel.runModal() == .OK, request?.id == item.id, let url = panel.url,
+                   url.pathExtension.lowercased() == ext,
+                   (try? url.deletingLastPathComponent().resourceValues(forKeys:[.volumeIsLocalKey]).volumeIsLocal) == true {
+                    do { try data.write(to:url,options:.withoutOverwriting); result = "" } catch {}
+                }
+            }
         case "file.open":
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.plainText]
@@ -174,6 +242,8 @@ extension Playback {
 struct AccessControls: View {
     @ObservedObject var playback: Playback
     @Binding var managing: Bool
+    let web: Bool
+    let restart: (Bool) -> Void
     let reset: () -> Void
     @State private var confirmingReset = false
     var body: some View {
@@ -185,6 +255,21 @@ struct AccessControls: View {
                     Text("Native requests need your approval. Blocks last until playback ends.")
                     ForEach(playback.blocked.sorted(),id:\.self) { key in
                         Button("Unblock · " + (AccessRequest.labels[key] ?? key)) { playback.blocked.remove(key) }
+                    }
+                    if web {
+                        Label(playback.online ? "Ask before connecting" : "Offline",systemImage:"globe")
+                        Text("Restarting ends this session and discards unsaved work.").font(.caption)
+                        Button(playback.online ? "Restart offline" : "Restart and ask for websites") {
+                            managing = false
+                            restart(!playback.online)
+                        }
+                        if !playback.originGrants.isEmpty {
+                            Button("Forget website permissions and restart offline") {
+                                managing = false
+                                playback.forgetOrigins()
+                                restart(false)
+                            }
+                        }
                     }
                     if !playback.videoGrants.isEmpty {
                         Button("Forget video permissions") { playback.forgetVideos() }
@@ -201,7 +286,7 @@ struct AccessControls: View {
                                 }
                                 Button("Cancel", role: .cancel) {}
                             } message: {
-                                Text("This removes browser data for this artifact and copies or signed updates sharing its storage. The .ia file stays unchanged.")
+                                Text("This clears the current playback mode’s browser data, including copies and signed updates sharing it, and removes remembered permissions for this file. The .ia file stays unchanged.")
                             }
                     } else {
                         Text("Browser data will be discarded when you close the artifact.").font(.caption)
@@ -213,11 +298,22 @@ struct AccessControls: View {
                     Label("IA Player  ·  Permission request",systemImage:"lock.shield").foregroundStyle(.secondary)
                     Text(item.label + "?").font(.title2.bold())
                     Text(verbatim:"Artifact " + String(playback.digest.prefix(12))).font(.caption.monospaced())
-                    if !item.value.isEmpty {
+                    if let (ext,data) = item.download {
+                        Text("Export." + ext + " · " + String(data.count) + " bytes").font(.body.monospaced())
+                        Text("Only save and open files from sources you trust. The file type is supplied by the page.")
+                    } else if !item.value.isEmpty {
                         ScrollView { Text(verbatim:item.value).font(.body.monospaced()).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }
                             .frame(height:110).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:10))
                     }
-                    if item.operation == "video.embed", let target = VideoTarget(item.value) {
+                    if playback.online && !item.isOrigin {
+                        Text("This page could send the result to websites you approve.").foregroundStyle(.orange)
+                    }
+                    if item.isOrigin {
+                        Text("This site can receive your IP address and data from this artifact. Code from the site could read or change saved data. Only allow sites you trust.")
+                        if playback.remembersData && playback.originGrants.count < 64 {
+                            Button("Always allow this access for this exact file") { playback.rememberOrigin(item) }
+                        }
+                    } else if item.operation == "video.embed", let target = VideoTarget(item.value) {
                         Text(target.provider + " will receive your IP address, the video ID and app identity. Its player may contact other services. Closing the panel discards its temporary browser data.")
                         if playback.remembersData && playback.videoGrants.count < 32 && !playback.processing {
                             Button("Always allow this video for this file") { playback.showVideo(item,remember:true) }
@@ -227,12 +323,14 @@ struct AccessControls: View {
                     }
                     HStack {
                         if playback.processing { ProgressView().controlSize(.small) }
-                        else {
+                        else if item.isOrigin {
+                            Button("Restart offline") { restart(false) }
+                        } else {
                             Button("Block for session") { playback.blocked.insert(item.operation); playback.finishAccess(item,nil) }
                         }
                         Spacer()
                         Button(playback.processing ? "Cancel" : "Deny") { playback.finishAccess(item,nil) }.keyboardShortcut(.cancelAction)
-                        if !playback.processing { Button("Allow once") { playback.approve(item) }.buttonStyle(.borderedProminent) }
+                        if !playback.processing { Button(item.isOrigin ? "Allow this session" : "Allow once") { playback.approve(item) }.buttonStyle(.borderedProminent) }
                     }
                 }.padding(24).frame(width:470).labelStyle(.titleAndIcon).buttonStyle(.automatic).interactiveDismissDisabled()
             }

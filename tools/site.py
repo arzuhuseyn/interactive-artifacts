@@ -18,6 +18,7 @@ build=root/'.build'
 build.mkdir(exist_ok=True)
 pages={
     'docs/getting-started.md':('start','Quickstart'),
+    'docs/web.md':('web','Package a website'),
     'docs/browser.md':('browser','Web Player'),
     'docs/publishing.md':('author','Covers and signing'),
     'docs/state.md':('state','Saving progress'),
@@ -69,7 +70,7 @@ def docs(out):
 <title>Developer guide · Interactive Artifacts</title><link rel="icon" href="mark.png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="developers.css"><script defer src="developers.js"></script></head>
 <body><header><a class="brand" href="./"><img src="mark.png" alt="" width="44" height="44">IA Developers</a>
-<nav><a href="#format">Format 0.3</a><a href="player.html" class="primary">Web Player ↗</a></nav></header>
+<nav><a href="#format">Format 0.4</a><a href="player.html" class="primary">Web Player ↗</a></nav></header>
 <main class="guide"><aside><small>DEVELOPER GUIDE</small><input type="search" aria-label="Filter chapters by keyword" placeholder="Find a topic…">{''.join(nav)}</aside>
 <div><h1 class="sr">Developer guide</h1>{''.join(sections)}</div></main>
 <footer>IA contributors · MIT <a href="#start">Back to start ↑</a></footer></body></html>''')
@@ -114,6 +115,14 @@ def assemble(out):
     (out/'frame.html').write_text(f'''<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}"><meta name="referrer" content="no-referrer">
 <title>Artifact sandbox</title></head><body><script>{script}</script></body></html>''')
+    # Keep the older frame policy unchanged. The new sandbox supports inline
+    # HTML and CSS and compiles Wasm without JS eval privileges.
+    connected=policy.replace(f"'sha256-{digest}' blob:", "'unsafe-inline' 'wasm-unsafe-eval' blob:").replace("style-src blob:", "style-src blob: 'unsafe-inline'").replace("connect-src 'none'", "connect-src blob:")
+    (out/'web-frame.html').write_text((out/'frame.html').read_text().replace(policy,connected))
+    # The bootstrap installs a second CSP scoped to the user's selection
+    # before it parses any artifact markup or runs any payload code.
+    available=connected.replace("blob:;", "blob: https:;").replace("blob: 'unsafe-inline';","blob: 'unsafe-inline' https:;").replace("img-src blob: data:;", "img-src blob: data: https:;")
+    (out/'connected-frame.html').write_text((out/'frame.html').read_text().replace(policy,available))
     (out/'gallery').mkdir()
     examples=('gust','bloom','unfinished','daybook','night-shift','koi','slipstream')
     for name in examples:

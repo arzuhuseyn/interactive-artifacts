@@ -5,7 +5,7 @@ import Darwin
 enum ImportFailure: String, Error {
     case file = "Choose a regular local .ia file."
     case limit = "The file exceeds a validation limit. IA Player accepts archives up to 16 MiB."
-    case profile = "Choose a supported offline web package or an isolated HTML file."
+    case profile = "This file needs a supported profile. Update IA Player if it was created by a newer version."
     case invalid = "The archive or its scene is invalid."
     case digest = "The package failed its integrity check."
     case helper = "The reader failed or timed out. No scene was opened."

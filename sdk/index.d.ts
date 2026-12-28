@@ -1,5 +1,6 @@
 export interface Project {
   name:string; title:string; description:string; entry?:string;
+  profile?:'offline-web'|'web'; origins?:string[];
   template?:'empty'|'vanilla'|'react'|'vue';
   files:Array<{path:string;content:string;encoding?:'utf8'|'base64'}>;
 }

@@ -48,6 +48,13 @@ try {
     execFileSync("../target/debug/iactl",["validate",result.path]);
     assert.equal((await web(args)).isError,true);
   }
+  const connected=JSON.parse((await web({name:"connected",title:"Website",profile:"web",origins:["https://api.example.org"],files:[
+    {path:"index.html",content:'<script type="module" src="_assets/App-A.mjs"></script>'},
+    {path:"_assets/App-A.mjs",content:'document.body.textContent="ready"'}
+  ]})).content[0].text);
+  const review=execFileSync("../target/debug/iactl",["inspect",connected.path],{encoding:"utf8"});
+  assert.match(review,/https:\/\/api\.example\.org/);
+  console.log("PASS MCP 0.4 web project and declared origin");
   const audio=readFileSync("../examples/tide/media/surf.wav").toString("base64");
   const sound=JSON.parse((await web({name:"sound",files:[
     {path:"index.html",content:'<audio controls src="surf.wav"></audio>'},

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Interactive Artifact 0.1\u20130.3",
+  "title": "Interactive Artifact 0.1\u20130.4",
   "type": "object",
   "required": [
     "format",
@@ -17,13 +17,15 @@
       "enum": [
         "0.1",
         "0.2",
-        "0.3"
+        "0.3",
+        "0.4"
       ]
     },
     "profile": {
       "enum": [
         "offline-web",
-        "isolated-html-v1"
+        "isolated-html-v1",
+        "web"
       ]
     },
     "version": {
@@ -45,7 +47,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 160,
-      "pattern": "\\.html$"
+      "pattern": "[.][hH][tT][mM][lL]?$"
     },
     "permissions": {
       "type": "object",
@@ -55,24 +57,16 @@
         "storage"
       ],
       "properties": {
-        "network": {
-          "const": false
-        },
         "storage": {
           "const": false
-        }
+        },
+        "network": {}
       }
     },
     "files": {
       "type": "object",
       "minProperties": 1,
       "maxProperties": 127,
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 160,
-        "pattern": "^[a-z0-9][a-z0-9._/-]*\\.(html|css|js|json|png|jpg|webp|woff2|mp3|wav|ogg|m4a|mp4|webm)$"
-      },
       "additionalProperties": {
         "type": "string",
         "pattern": "^[a-f0-9]{64}$",
@@ -131,7 +125,10 @@
       "else": {
         "properties": {
           "profile": {
-            "const": "offline-web"
+            "enum": [
+              "offline-web",
+              "web"
+            ]
           }
         }
       }
@@ -148,14 +145,103 @@
         "required": [
           "publisher"
         ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "0.4"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "profile": {
+            "const": "web"
+          },
+          "permissions": {
+            "properties": {
+              "network": {
+                "$ref": "#/$defs/network"
+              }
+            }
+          },
+          "files": {
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 160,
+              "pattern": "^[a-zA-Z0-9_@-][a-zA-Z0-9_@ .+/-]*[.][a-zA-Z0-9]+$"
+            }
+          }
+        }
       },
       "else": {
-        "not": {
-          "required": [
-            "publisher"
-          ]
+        "properties": {
+          "profile": {
+            "enum": [
+              "offline-web",
+              "isolated-html-v1"
+            ]
+          },
+          "permissions": {
+            "properties": {
+              "network": {
+                "const": false
+              }
+            }
+          },
+          "entry": {
+            "pattern": "[.]html$"
+          },
+          "files": {
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-z0-9][a-z0-9._/-]*\\.(html|css|js|json|png|jpg|webp|woff2|mp3|wav|ogg|m4a|mp4|webm)$"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "publisher"
+        ]
+      },
+      "then": {
+        "properties": {
+          "format": {
+            "enum": [
+              "0.3",
+              "0.4"
+            ]
+          }
         }
       }
     }
-  ]
+  ],
+  "$defs": {
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origins"
+      ],
+      "properties": {
+        "origins": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 267,
+            "pattern": "^(https|wss)://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?(:[1-9][0-9]{0,4})?$"
+          }
+        }
+      }
+    }
+  }
 }

@@ -81,7 +81,7 @@ def publish(out, examples):
         start, end = html.index('<title>'), html.index('</title>') + len('</title>')
         page.write_text(html[:start]+'\n'.join(tags)+'\n'+html[end:])
 
-    for name in ('frame.html', 'afterimage.html'):
+    for name in ('frame.html', 'web-frame.html', 'connected-frame.html', 'afterimage.html'):
         file = out/name
         file.write_text(file.read_text().replace('<title>', '<meta name="robots" content="noindex"><title>', 1))
     ET.indent(sitemap)

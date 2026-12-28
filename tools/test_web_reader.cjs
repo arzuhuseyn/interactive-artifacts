@@ -28,3 +28,6 @@ assert.equal(inspect(fs.readFileSync('fixtures/score.ia')).error,'UNSUPPORTED_PR
 assert(inspect(Buffer.from('invalid')).error);
 assert.equal(new WebAssembly.Instance(wasm).exports.allocate(16*1024*1024+1),0);
 console.log('PASS WebAssembly reader, all gallery payloads, size, profile and corruption checks');
+const web=inspect(fs.readFileSync('fixtures/public-site.ia'));
+assert.equal(web.manifest.profile,'web');
+assert.deepEqual(web.manifest.permissions.network.origins,['https://api.example.org','wss://updates.example.org:8443']);

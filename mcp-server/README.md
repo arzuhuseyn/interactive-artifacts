@@ -28,3 +28,7 @@ Open the folder in IA Player. Choose studio-print.ia and choose Play. The total 
 The server uses the official MCP SDK over stdin and stdout. It builds and validates with the local Rust CLI. The calculator uses a [fixed template](template) and values.json. The web tool accepts complete caller-supplied applications. Neither tool launches artifacts. Rebuild the Player and CLI together when updating the template.
 
 Use `validate_web_artifact` with the same input as `create_web_artifact` to preview diagnostics, page paths and package identity without saving output. Both use the [author SDK](../sdk/index.js) and disable code execution. A listed `ia-preview.png` is checked and returned as the custom preview. See [publishing](../docs/publishing.md).
+
+## Existing frontend builds
+
+Set `profile` to `web` for IA 0.4 in a web authoring request. Provide the public HTML, CSS, JS and assets. The optional `origins` array lists canonical HTTPS or WSS origins for review. The tools do not grant access or contact those sites. Omit the profile for the legacy offline-web defaults.

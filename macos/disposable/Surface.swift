@@ -70,7 +70,7 @@ final class Surface {
         var header = [UInt32](repeating: 0, count: 3)
         guard receive(&header, 12) else { return nil }
         let w = Int(header[0]), h = Int(header[1])
-        if w == 0 && (1...65536).contains(h) {
+        if w == 0 && (1...1420000).contains(h) {
             var data = Data(count: h)
             guard data.withUnsafeMutableBytes({ receive($0.baseAddress!, h) }) else { return nil }
             return (header[2], .message(data))
@@ -95,7 +95,7 @@ final class Surface {
     // writes on readiness, without blocking input or losing event boundaries.
     func send(_ event: [String:Any], archive:Data = Data()) {
         guard active, let data = try? JSONSerialization.data(withJSONObject: event, options: .withoutEscapingSlashes) else { return }
-        guard data.count < 360000, archive.count <= SceneSnapshot.maxBytes,
+        guard data.count < 1420000, archive.count <= SceneSnapshot.maxBytes,
               output.count + data.count + archive.count < 2 * SceneSnapshot.maxBytes + 1048576 else { onFailure?(); return }
         output.append(data)
         output.append(10)

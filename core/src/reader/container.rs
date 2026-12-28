@@ -23,21 +23,33 @@ fn take<'a>(bytes: &mut &'a [u8], n: usize) -> Result<&'a [u8]> {
 }
 
 pub(super) fn path_ok(path: &str) -> bool {
+    web_path_ok(path)
+        && path
+            .split('/')
+            .all(|s| s.as_bytes()[0].is_ascii_alphanumeric())
+        && path.bytes().all(|c| {
+            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'.' | b'_' | b'-' | b'/')
+        })
+}
+
+pub(super) fn web_path_ok(path: &str) -> bool {
     path.len() <= 160
         && path.split('/').count() <= 8
         && path.split('/').all(|s| {
-            let base = s.split('.').next().unwrap_or_default();
+            let lower = s.to_ascii_lowercase();
+            let base = lower.split('.').next().unwrap_or_default().trim_end();
             let device = matches!(base, "con" | "prn" | "aux" | "nul")
                 || matches!(
                     base.as_bytes(),
                     [b'c', b'o', b'm', b'1'..=b'9'] | [b'l', b'p', b't', b'1'..=b'9']
                 );
             !device
-                && !s.ends_with('.')
+                && !s.ends_with(['.', ' '])
                 && s.bytes().enumerate().all(|(i, b)| {
-                    b.is_ascii_lowercase()
+                    b.is_ascii_alphabetic()
+                        || matches!(b, b'_' | b'@' | b'-')
                         || b.is_ascii_digit()
-                        || (i > 0 && matches!(b, b'.' | b'-' | b'_'))
+                        || (i > 0 && matches!(b, b'.' | b'+' | b' '))
                 })
                 && !s.is_empty()
         })
@@ -109,7 +121,7 @@ pub(super) fn parse(bytes: &[u8]) -> Result<BTreeMap<&str, Member<'_>>> {
             return Err(Container);
         }
         let path = std::str::from_utf8(name).map_err(|_| Path)?;
-        if !path_ok(path)
+        if !web_path_ok(path)
             || members
                 .insert(
                     path,

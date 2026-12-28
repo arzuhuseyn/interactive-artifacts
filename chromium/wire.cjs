@@ -2,7 +2,7 @@
 // Each control line is followed by exactly length raw bytes for start only.
 // Assemble once, even if a large payload arrives in many socket reads.
 module.exports = function receiver(handle) {
-  const line = Buffer.alloc(360000);
+  const line = Buffer.alloc(1420000);
   let used=0, start, bytes, offset=0;
   return chunk=>{
     let pos=0;

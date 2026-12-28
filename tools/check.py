@@ -48,8 +48,8 @@ def check(path):
             p=i.filename
             parts=p.split('/')
             require(p==i.orig_filename and len(p)<=160 and len(parts)<=8 and
-                    p not in data and all(re.fullmatch('[a-z0-9][a-z0-9_.-]*',s)
-                    and not s.endswith('.') and not re.fullmatch('con|prn|aux|nul|com[1-9]|lpt[1-9]',s.split('.')[0])
+                    p not in data and all(re.fullmatch('[A-Za-z0-9_@-][A-Za-z0-9_@+ .-]*',s)
+                    and not s.endswith(('.', ' ')) and not re.fullmatch('con|prn|aux|nul|com[1-9]|lpt[1-9]',s.split('.')[0].lower().rstrip())
                     for s in parts),'BAD_PATH')
             require(i.compress_type in (0,8) and not i.flag_bits & 9 and not i.extra
                     and stat.S_IFMT(i.external_attr>>16) in (0,stat.S_IFREG),'BAD_CONTAINER')
@@ -62,21 +62,38 @@ def check(path):
         m=json.loads(raw.decode('utf8'),object_pairs_hook=distinct)
         require(isinstance(m,dict) and all(isinstance(m.get(k),str) and m[k]
                 for k in ('format','profile')),'BAD_MANIFEST')
-        profile=m['profile'] if m['profile'] == 'isolated-html-v1' else 'offline-web'
-        require(validator.is_valid(dict(m,format=m['format'] if m['format'] in ('0.2','0.3') else '0.1',profile=profile)),'BAD_MANIFEST')
+        profile=m['profile'] if m['profile'] in ('isolated-html-v1','web') else 'offline-web'
+        if m['format']!='0.4':
+            require(all(re.fullmatch('[a-z0-9][a-z0-9_.-]*',part) for name in data for part in name.split('/')),'BAD_PATH')
+        else:
+            names={n.lower() for n in data}
+            require(len(names)==len(data) and 'manifest.json' not in names,'BAD_PATH')
+            for n in names:
+                require(n.rsplit('.',1)[-1] in 'html htm js mjs css json webmanifest png jpg jpeg gif avif ico svg webp woff2 woff ttf otf mp3 wav ogg m4a mp4 webm wasm txt csv vtt xml glb gltf bin'.split(),'BAD_MANIFEST')
+                require(not any(n.startswith(other+'/') for other in names),'BAD_PATH')
+        require(validator.is_valid(dict(m,format=m['format'] if m['format'] in ('0.2','0.3','0.4') else '0.1',profile=profile)),'BAD_MANIFEST')
         require(set(data)==set(m['files']) and m['entry'] in data,'INVENTORY')
         require(all(hashlib.sha256(v).hexdigest()==m['files'][p] for p,v in data.items()),'DIGEST')
-        require(m['format'] in ('0.1','0.2','0.3') and m['profile']==profile,'UNSUPPORTED_PROFILE')
-        if m['format']=='0.3':
+        require(m['format'] in ('0.1','0.2','0.3','0.4') and m['profile']==profile,'UNSUPPORTED_PROFILE')
+        if m['format']=='0.4':
+            origins=m['permissions']['network']['origins']
+            for origin in origins:
+                authority=origin.split('://')[1]
+                host,_,port=authority.partition(':')
+                require(len(host)<=253 and host.split('.')[-1] not in ('local','localhost','internal','lan','home','arpa') and
+                        (not port or (port!='443' and int(port)<=65535)) and not any(c.isspace() for c in origin),'BAD_MANIFEST')
+        if 'publisher' in m:
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
             key,signature=map(bytes.fromhex,m['publisher'].split('.'))
             fields=[m[k] for k in ('format','profile','title','description','version','entry')]
+            if m['format']=='0.4':
+                fields.extend([str(len(origins)),*origins])
             for name,digest in sorted(m['files'].items()):
                 fields.extend((name,digest))
             message=bytearray(b'IA publisher v1\0')
             for field in fields:
-                data=field.encode('utf8')
-                message.extend(len(data).to_bytes(4,'big')+data)
+                encoded=field.encode('utf8')
+                message.extend(len(encoded).to_bytes(4,'big')+encoded)
             Ed25519PublicKey.from_public_bytes(key).verify(signature,bytes(message))
         if profile=='isolated-html-v1': check_html(data,m)
 if __name__=='__main__':

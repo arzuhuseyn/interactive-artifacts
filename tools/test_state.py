@@ -72,4 +72,8 @@ db.onsuccess=()=>{
     assert revision('other','studio.two',keys[0])['storageID']!=a['storageID']
     assert revision('foreign','studio.one',keys[1])['storageID']!=a['storageID']
     revision('invalid','invalid id',keys[0])
+    config['profile']='web'
+    web=revision('online','studio.one',keys[0])
+    assert web['storageID']!=a['storageID']
+    assert revision('online-update','studio.one',keys[0])['storageID']==web['storageID']
     print('PASS storage identity by verified file or publisher and project')

@@ -13,7 +13,7 @@
 <nav aria-label="Main"><a href="https://github.com/arzuhuseyn/interactive-artifacts">GitHub</a><a href="developers.html">Developers</a><a href="#install">macOS</a><a class="primary" href="player.html">Web Player ↗</a></nav></header>
 <main>
 <div class="hero">
-<div class="intro"><small>Developer preview &nbsp; / &nbsp; Format 0.3</small>
+<div class="intro"><small>Developer preview &nbsp; / &nbsp; Format 0.4</small>
 <h1>Interactive<br>Artifacts<span>.</span></h1>
 <p>Share a working tool, game or simulation in a single <strong>.ia</strong> file. Bundle web pages, code and media together and play them offline.</p>
 <div class="actions"><a class="primary" href="player.html">Open a file <span>↓</span></a>
@@ -85,6 +85,7 @@ node mcp-server/config.js</code></pre>
 <p>A ZIP container holds a manifest and an inventory of payloads with SHA-256 digests. The CLI writes the manifest from your project. Keep editable sources beside the archive. Export Original saves the exact bytes you opened.</p>
 <dl>
 <dt>isolated-html-v1</dt><dd>Experimental native heading, output and buttons. A fresh QuickJS process handles each click.</dd>
+<dt>web · 0.4</dt><dd>Run <code>iactl pack dist</code> on a public website build, or import a page you own with <code>iactl import https://iafiles.com/ home.ia</code>. Start offline and approve individual sites for APIs or inline video. <a href="developers.html#web">Package a website ↗</a></dd>
 <dt>offline-web</dt><dd>Package linked HTML pages, styles, ES modules and assets in one file. Version 0.2 adds local audio and video with seeking. Version 0.3 adds a required publisher signature. Each asset may be up to 8 MiB. IA Player checks the archive before asking you to play it.</dd>
 </dl></section>
 <section id="trust"><small>05 / SECURITY</small><h2>Review before opening</h2>

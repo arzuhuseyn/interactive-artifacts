@@ -11,7 +11,7 @@ function exceeded({memoryKiB,cpuSeconds,elapsed,stall},budget=limits) {
   if(elapsed>budget.wallMs) return 'duration';
   if(stall>budget.stallMs) return 'unresponsive';
 }
-function supervise(contents,fail,budget=limits) {
+function supervise(contents,fail,budget=limits,waitingForAccess=()=>false) {
   const started=performance.now(), baseline=new Map();
   let last=started, lastCheck=started, waiting=false, stopped=false, cpu=0;
   function cancel(){ stopped=true;clearInterval(timer); }
@@ -28,6 +28,9 @@ function supervise(contents,fail,budget=limits) {
       }else cpu+=p.cpu.percentCPUUsage*(now-lastCheck)/100000;
     }
     lastCheck=now;
+    // A parser-blocking resource may be awaiting a native decision. The
+    // isolated heartbeat also waits for load. Keep CPU, memory and wall limits.
+    if(waitingForAccess())last=now;
     const reason=exceeded({cpuSeconds:cpu,elapsed:now-started,stall:now-last,
       memoryKiB:metrics.reduce((sum,p)=>sum+p.memory.workingSetSize,0)},budget);
     if(reason){ cancel(); fail(reason); return; }

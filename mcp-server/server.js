@@ -84,19 +84,21 @@ server.registerTool("create_artifact", {
     rmSync(temp, { recursive: true, force: true });
   }
 });
-const assetPath=z.string().max(180).regex(/^(?:[a-z0-9][a-z0-9_-]*\/)*[a-z0-9][a-z0-9_.-]*$/);
+const assetPath=z.string().max(160).regex(/^(?:[A-Za-z0-9_@-][A-Za-z0-9_@. +\-]*\/)*[A-Za-z0-9_@-][A-Za-z0-9_@. +\-]*$/);
 const webSchema={
     name:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
     title:z.string().min(1).max(100),
     description:z.string().min(1).max(500),
     template:z.enum(["empty","vanilla","react","vue"]).default("empty"),
+    profile:z.enum(["offline-web","web"]).default("offline-web"),
+    origins:z.array(z.string().max(267)).max(64).optional(),
     entry:assetPath.default("index.html"),
     files:z.array(z.object({path:assetPath,content:z.string().max(11184812),
       encoding:z.enum(["utf8","base64"]).default("utf8")}).strict()).max(64)
 };
 for(const save of [false,true]) {
   server.registerTool(save?"create_web_artifact":"validate_web_artifact",{
-    description:save?"Package a validated offline HTML project. Use local scripts and styles. Optional ia-preview.png is a static 640×400 RGB/RGBA PNG up to 1 MiB. Never executes supplied code.":
+    description:save?"Package a validated HTML project. Use profile web for IA 0.4 with inline scripts, modules or requested origins. Network access needs separate user consent. Optional ia-preview.png is a static 640×400 RGB/RGBA PNG up to 1 MiB. Never executes supplied code.":
       "Check a proposed IA web project, including pages, encodings, paths and custom cover. Returns diagnostics or a package ID without publishing files or executing code.",
     annotations:{destructiveHint:false,openWorldHint:false,readOnlyHint:!save},
     inputSchema:webSchema

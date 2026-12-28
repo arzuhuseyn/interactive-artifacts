@@ -49,6 +49,40 @@ module.exports=async function(open,phase){
     await check('reset',null);
     await check('remember',null);
   }
+  const publicSite=verifiedAssets(fs.readFileSync(path.join(process.resourcesPath,'public-site.ia')));
+  assert.deepEqual(publicSite.origins,['https://api.example.org','wss://updates.example.org:8443']);
+  const plain=await open('plain',publicSite,null,'private');
+  const wc=plain.window.webContents;
+  const result=await wc.executeJavaScript(`(async()=>{
+    for(let i=0;i<100 && document.querySelector('output').value==='loading';i++)await new Promise(r=>setTimeout(r,20));
+    const output=document.querySelector('output');
+    const before=output.value;
+    document.querySelector('button').click();
+    return [before,output.value,document.images[0].naturalWidth,getComputedStyle(document.body).color];
+  })()`);
+  assert.deepEqual(result,['42','clicked',32,'rgb(17, 26, 42)']);
+  const features=await wc.executeJavaScript(`(async()=>{
+    const local=await new Promise(resolve=>{
+      const req=new XMLHttpRequest();
+      req.open('GET','/_assets/math.js');
+      req.onload=()=>resolve(req.responseText.length>0);
+      req.onerror=()=>resolve(false);
+      req.send();
+    });
+    const nested=await new Promise(resolve=>{
+      const frame=document.createElement('iframe');
+      frame.src='/details/';
+      frame.onload=()=>resolve(frame.contentDocument?.querySelector('output')?.value);
+      document.body.append(frame);
+    });
+    return [local,nested,!!document.createElement('canvas').getContext('2d'),typeof WebGLRenderingContext];
+  })()`);
+  assert.deepEqual(features,[true,'local',true,'function']);
+  console.log('PASS local XHR, inline iframe, canvas and WebGL API');
+  await plain.window.loadURL(plain.base+'details/');
+  assert.equal(await wc.executeJavaScript("document.querySelector('output').value"),'local');
+  plain.window.destroy();
+  console.log('PASS ordinary website folder, module, Wasm, CSS, SVG and nested routing');
   const writing=phase==='write';
   const mode=writing?'reset':'remember';
   const gust=await open('state',assets('gust'),null,mode);

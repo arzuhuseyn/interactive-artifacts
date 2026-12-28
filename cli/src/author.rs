@@ -105,7 +105,7 @@ pub fn run(dir: &Path, watch: bool, launch: bool, capture: bool) -> io::Result<(
                 let report = ia_core::reader::verify(bytes.as_slice())
                     .map_err(|e| io::Error::other(e.code()))?;
                 let mut embedded = None;
-                if report.manifest.profile == "offline-web" {
+                if report.manifest.is_web() {
                     if report.manifest.files.contains_key(ia_core::PREVIEW) {
                         let (_, files) = ia_core::reader::web_assets(bytes.as_slice())
                             .map_err(|e| io::Error::other(e.code()))?;

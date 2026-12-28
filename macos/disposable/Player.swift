@@ -114,14 +114,14 @@ struct PlayerView: View {
     }
 
     private func review(_ snapshot: SceneSnapshot) -> some View {
-        ReviewScene(snapshot: snapshot, cancel: documents.cancel) { remember in
+        ReviewScene(snapshot: snapshot, cancel: documents.cancel) { remember, online in
             guard documents.pending?.id == snapshot.id else { return }
             paused = false
             showInfo = false
             resetID = UUID()
             gallery.cancel()
             documents.approve(snapshot)
-            playback.start(snapshot, remember: remember)
+            playback.start(snapshot, remember: remember, online: online)
         }
         .onAppear {
             FileHandle.standardError.write(Data("IA Player: verified document review presented\n".utf8))
@@ -273,11 +273,14 @@ struct PlayerView: View {
                     Button { playback.stepZoom(1) } label: { Label("Zoom In",systemImage:"plus") }
                         .disabled(playback.zoom == 300).help("Zoom In  ⌘=")
                 }.background(.white.opacity(0.09),in:Capsule()).disabled(!playback.ready)
-                AccessControls(playback:playback,managing:$managing) {
+                AccessControls(playback:playback,managing:$managing,web:snapshot.scene.document.profile == "web",restart:{ online in
+                    guard documents.current?.id == snapshot.id else { return }
+                    playback.start(snapshot,remember:playback.remembersData,online:online)
+                }) {
                     guard documents.current?.id == snapshot.id else { return }
                     playback.clearData()
-                    playback.start(snapshot, reset: true)
-                }.disabled(!playback.ready)
+                    playback.start(snapshot, reset: true, online:playback.online)
+                }
                 Button { pinned.toggle() } label: {
                     Label(pinned ? "Auto-Hide Controls" : "Keep Controls Visible",systemImage:pinned ? "pin.fill" : "pin")
                 }.keyboardShortcut("\\").help(pinned ? "Auto-Hide Controls" : "Keep Controls Visible")

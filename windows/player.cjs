@@ -23,8 +23,8 @@ function review(bytes,reader) {
   const result = spawnSync(reader,[],{input:bytes,windowsHide:true,timeout:10000,maxBuffer:1400000});
   if (result.status!==0) throw Error('The IA reader rejected this file.');
   const model = JSON.parse(result.stdout);
-  if (model.packageID!==createHash('sha256').update(bytes).digest('hex') || model.profile!=='offline-web')
-    throw Error('A verified offline web artifact is required.');
+  if (model.packageID!==createHash('sha256').update(bytes).digest('hex') || !['offline-web','web'].includes(model.profile))
+    throw Error('A verified web artifact is required.');
   return model;
 }
 
@@ -52,7 +52,7 @@ async function start(openPackage) {
   const scope = model.project ? 'Signed updates of '+model.project : 'Identical copies of this file';
   const {response} = await dialog.showMessageBox({type:'question',icon,title:'IA Player · Review',
     message:model.title,buttons:['Cancel','Play','Play privately','Clear data…'],defaultId:0,cancelId:0,
-    detail:who+'\n\nPlay remembers data on this PC. '+scope+' share it.'+'\n\nFile SHA-256\n'+model.packageID+'\n\nRuns offline HTML and JavaScript. Only play files you trust.'});
+    detail:who+'\n\nPlay remembers data on this PC. '+scope+' share it.'+'\n\nFile SHA-256\n'+model.packageID+'\n\nRuns local HTML and JavaScript. Only play files you trust.'});
   if (response===0) return app.quit();
   if (response===3) {
     const confirm=await dialog.showMessageBox({type:'warning',title:'IA Player',
@@ -60,8 +60,23 @@ async function start(openPackage) {
       buttons:['Cancel','Clear and Play'],defaultId:0,cancelId:0});
     if (confirm.response!==1) return app.quit();
   }
-  const {window} = await openPackage('windows',verifiedAssets(bytes,model.packageID),win=>{
-    supervise(win.webContents,()=>app.exit(1));
+  const online=model.profile==='web' && (await dialog.showMessageBox({
+    title:'IA Player',message:'Ask before connecting to websites?',
+    detail:'You can review each destination during playback. Declared sites (other requests may appear):\n'+(model.origins||[]).join('\n'),
+    buttons:['Stay offline','Ask for each site'],defaultId:0,cancelId:0
+  })).response===1;
+  const {window} = await openPackage('windows',verifiedAssets(bytes,model.packageID),(win,_valid,item)=>{
+    if(online){
+      win.setTitle('IA Player · Ask before connecting');
+      item.prompt=async(op,url)=>{
+        const result=await dialog.showMessageBox({title:'IA Player',type:'warning',
+          message:op==='origin.code'?'Allow external code or a frame?':'Allow network requests?',
+          detail:url+'\nThis site can receive artifact data and your IP address. Remote code may access saved data.',
+          buttons:['Deny','Allow this session','Stay offline'],defaultId:0,cancelId:0});
+        return result.response===2?'offline':result.response===1;
+      };
+    }
+    supervise(win.webContents,()=>app.exit(1),undefined,item.waitingForAccess);
     win.webContents.on('before-input-event',(event,key)=>{
       if(key.type!=='keyDown'||!key.control) return;
       const view=win.webContents;
@@ -70,7 +85,7 @@ async function start(openPackage) {
         '-':()=>view.setZoomFactor(Math.max(0.5,view.getZoomFactor()-0.1)),w:()=>win.destroy()};
       if(Object.hasOwn(actions,key.key)){event.preventDefault();actions[key.key]();}
     });
-  },response===3?'reset':response===2?'private':'remember');
+  },response===3?'reset':response===2?'private':'remember',online);
   window.show();
 }
 module.exports={start,review,snapshot};

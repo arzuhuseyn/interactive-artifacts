@@ -65,6 +65,31 @@ $('#forgetVideo').onclick=()=>{
   try{localStorage.removeItem(grantsKey());$('#forgetVideo').hidden=true}
   catch{$('#status').textContent='Could not remove permission. Clear site data in your browser.'}
 };
+// The hosted preview needs a public address space, ephemeral credentials
+// and browser-enforced denial of both private-network permission classes.
+function supportsSites(){
+  return location.origin==='https://iafiles.com' && 'credentialless' in HTMLIFrameElement.prototype &&
+    ['local-network','loopback-network'].every(key=>document.featurePolicy?.features().includes(key));
+}
+function addSite(value){
+  if(typeof value!=='string'||value.length>267||!/^https:\/\/[a-z0-9.-]+\.[a-z][a-z0-9-]*(:[0-9]{1,5})?$/.test(value)||
+     /\.(localhost|local|internal|home|lan|arpa|onion)(:|$)/.test(value)||current.sites.size>=64||current.sites.has(value))return;
+  try{if(new URL(value).origin!==value)return}catch{return}
+  current.sites.add(value);
+  $('#sites').hidden=false;
+  const row=node('div','');
+  for(const [role,title] of [['data',value+' · data, images, fonts and media'],['code','Also allow scripts and styles from '+value]]){
+    const box=document.createElement('input');
+    box.type='checkbox';box.value=value;box.name=role;
+    const label=node('label',title);
+    label.prepend(box);row.append(label);
+  }
+  $('#siteList').append(row);
+}
+$('#connections').onclick=()=>{
+  dismissVideo();$('#surface').replaceChildren();document.body.classList.remove('expanded');
+  $('#expand').textContent='Expand';view('review');$('#sites').scrollIntoView();
+};
 function stop(message=''){
   dismissVideo();blockedVideo=false;
   revision++;clearTimeout(timeout);worker?.terminate();worker=null;current=null;
@@ -88,13 +113,22 @@ async function inspect(input){
     worker.onmessage=({data})=>{
       if(token!==revision)return;
       clearTimeout(timeout);worker.terminate();worker=null;
-      if(data.error)return stop('Cannot open this file ('+text(data.error)+'). Choose a valid offline-web archive.');
+      if(data.error)return stop('Cannot open this file ('+text(data.error)+'). Choose a supported web archive.');
       current=data;
+      current.sites=new Set();
+      $('#connections').textContent='Website access · Review and restart';
+      $('#siteList').replaceChildren();$('#sites').hidden=true;
+      if(data.report.manifest.profile==='web'&&supportsSites())
+        data.report.manifest.permissions.network.origins.forEach(addSite);
       const {manifest:m,publisher,size,id}=data.report;
       $('#title').textContent=text(m.title);$('#description').textContent=text(m.description);
       const meta=$('#metadata');meta.replaceChildren();
       for(const [key,val] of [['Format','IA '+m.format+' · '+m.profile],['Version',m.version],['Contents',data.payload.length+' files · '+Math.ceil(size/1024)+' KiB expanded'],['File SHA-256',id],['Publisher',publisher?'Key fingerprint '+publisher:'Unsigned']])
         meta.append(node('dt',key),node('dd',val));
+      if(m.profile==='web'){
+        meta.append(node('dt','Sites found in source'),node('dd',m.permissions.network.origins.join(', ')||'None declared'));
+        if(!supportsSites())meta.append(node('dt','Website access'),node('dd','Offline preview. Use IA Player for connected playback.'));
+      }
       $('#inventory').replaceChildren(...data.payload.map(([name,bytes])=>node('li',name+' · '+bytes.byteLength+' bytes')));
       $('details').open=false;view('review');$('#cancel').focus({preventScroll:true});
     };
@@ -107,8 +141,16 @@ function mount(path,storage={}){
   const frame=document.createElement('iframe');
   frame.setAttribute('sandbox','allow-scripts');
   frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; display-capture 'none'");
+  const web=current.report.manifest.profile==='web';
+  const canConnect=web && supportsSites();
+  const sites=canConnect?[...document.querySelectorAll('#siteList input:checked')].map(el=>[el.name,el.value]):[];
+  $('#connections').hidden=!current.sites.size;
+  if(canConnect){
+    frame.credentialless=true;
+    frame.allow+="; local-network 'none'; loopback-network 'none'; local-network-access 'none'";
+  }
   frame.referrerPolicy='no-referrer';frame.title=text(current.report.manifest.title);
-  frame.src='frame.html';
+  frame.src=canConnect?'connected-frame.html':web?'web-frame.html':'frame.html';
   // A transferred port keeps session messages scoped to this frame.
   const snapshot=current;
   frame.onload=()=>{
@@ -118,14 +160,23 @@ function mount(path,storage={}){
     const channel=new MessageChannel();
     channel.port1.onmessage=({data})=>{
       if(!frame.isConnected||current!==snapshot)return;
+      if(canConnect && typeof data?.site==='string'){
+        const count=current.sites.size;
+        addSite(data.site);
+        if(current.sites.size>count){
+          $('#connections').hidden=false;
+          $('#connections').textContent='New site requested · Review and restart';
+        }
+        return;
+      }
       if(typeof data?.video==='string')return askVideo(data.video);
       if(data?.error)return stop('This page needs desktop playback. Check the compatibility guide.');
-      if(typeof data?.path==='string'&&data.path.endsWith('.html')&&Object.hasOwn(snapshot.report.manifest.files,data.path)
+      if(typeof data?.path==='string'&&/\.html?$/i.test(data.path)&&Object.hasOwn(snapshot.report.manifest.files,data.path)
         &&typeof data.state==='string'&&data.state.length<=1048576){
         try{mount(data.path,JSON.parse(data.state))}catch{stop('Page change failed.')}
       }
     };
-    frame.contentWindow.postMessage({path,files:snapshot.payload,storage},'*',[channel.port2]);
+    frame.contentWindow.postMessage({path,files:snapshot.payload,storage,sites},'*',[channel.port2]);
     frame.focus();
   };
   $('#surface').replaceChildren(frame);

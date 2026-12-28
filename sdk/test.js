@@ -16,6 +16,10 @@ try {
   for (const path of ['../test.js','aux.js','bad\\path.js','/test.js','foo/../x']) {
     assert.throws(()=>author({...project,files:[{path,content:''}]}));
   }
+  const web={name:'website',title:'Website',description:'Page',profile:'web',origins:['https://example.org'],
+    files:[{path:'index.html',content:'<script src="_assets/App.js"></script>'},{path:'_assets/App.js',content:'document.title="Test"'}]};
+  assert.match(verify(author(web,dir).path),/Valid IA 0\.4/);
+  assert.throws(()=>author({...web,origins:['http://127.0.0.1']}));
   await assert.rejects(request('storage.read'));
   globalThis.ia={request:async (op,v)=>op+v};
   assert.equal(await request('storage.write','ok'),'storage.writeok');

@@ -114,7 +114,8 @@ struct FileInfo: View {
 struct ReviewScene: View {
     let snapshot: SceneSnapshot
     let cancel: () -> Void
-    let approve: (Bool) -> Void
+    let approve: (Bool, Bool) -> Void
+    @State private var online = false
     @State private var remember = true
     @State private var details = false
 
@@ -150,13 +151,25 @@ struct ReviewScene: View {
                     }
                 }.toggleStyle(.switch)
             }
+            if snapshot.scene.document.profile == "web" {
+                Toggle("Ask before connecting to websites",isOn:$online).toggleStyle(.switch)
+                if online {
+                    let origins = snapshot.scene.document.origins ?? []
+                    Text("Saved permissions apply to this exact file when remembering data. Other sites may be requested during playback.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if !origins.isEmpty {
+                        ScrollView { Text(verbatim:origins.joined(separator:"\n")).frame(maxWidth:.infinity,alignment:.leading) }
+                            .font(.caption.monospaced()).frame(maxHeight:62)
+                    }
+                }
+            }
             DisclosureGroup("File Details", isExpanded: $details) {
                 FileInfo(snapshot: snapshot, showAuthor: false).padding(.top, 8)
             }.padding(14).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
             HStack {
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(web ? (remember ? "Play" : "Play Privately") : "Open interactive file") { approve(web && remember) }
+                Button(web ? (remember ? "Play" : "Play Privately") : "Open interactive file") { approve(web && remember, online) }
                     .buttonStyle(PlayerButton(primary: true))
             }.padding(.top, 6)
         }.buttonStyle(PlayerButton()).padding(30).frame(width: 472)

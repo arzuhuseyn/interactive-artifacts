@@ -15,7 +15,7 @@
 <div id="welcome">
 <div id="drop"><small>WEB PLAYER &nbsp; / &nbsp; BETA</small><h1>Drop a <span>.ia</span> file</h1>
 <p>Inspect it in your browser. The player reads the file on this device.</p>
-<button id="pick" class="primary">Choose a file ↑</button><p class="fine">Offline-web · Up to 16 MiB · Only play code you trust</p></div>
+<button id="pick" class="primary">Choose a file ↑</button><p class="fine">Web and offline-web · Up to 16 MiB · Only play code you trust</p></div>
 <div class="flex"><h2>Try an artifact</h2><a href="developers.html">Build your own ↗</a></div>
 <div class="samples" id="examples"></div>
 </div>
@@ -24,10 +24,14 @@
 <dl id="metadata"></dl>
 <details><summary>File inventory</summary><ul id="inventory"></ul></details>
 <p><strong>Only run code you trust.</strong> Verification checks file integrity. Scripts could show misleading content, make network attempts or freeze this tab. The browser preview has temporary storage and no native permissions. Stop discards changes.</p>
+<fieldset id="sites" hidden><legend>Website access for this playback</legend>
+<p>Leave everything unchecked to preview offline. Approved sites can receive your IP address and artifact data. External scripts can read or change the page. Select only sites you trust.</p>
+<div id="siteList"></div></fieldset>
 <div class="actions"><button id="play" class="primary">Trust and play →</button><button id="cancel">Cancel</button></div>
 </section>
 <div id="playing" hidden>
 <div class="bar"><button id="stop">← Stop</button><strong id="name" dir="auto"></strong><button id="expand">Expand</button></div>
+<button id="connections" hidden>Review website access</button>
 <button id="forgetVideo" hidden>Forget video permissions</button>
 <dialog id="video" aria-labelledby="videoName">
 <div class="flex"><strong id="videoName"></strong><button id="closeVideo">Close</button></div>

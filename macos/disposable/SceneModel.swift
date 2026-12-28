@@ -13,6 +13,7 @@ struct SceneModel {
         let display, output: String
     }
     struct Document: Decodable {
+        let origins: [String]?
         let project: String?
         let publisher: String?
         let rgba: Data?
@@ -21,7 +22,7 @@ struct SceneModel {
         let scene: Layout
     }
     let document: Document
-    var web: Bool { document.profile == "offline-web" }
+    var web: Bool { ["offline-web","web"].contains(document.profile) }
     private static func plain(_ text: String, _ limit: Int) -> Bool {
         guard text.unicodeScalars.count <= limit,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
@@ -48,7 +49,7 @@ struct SceneModel {
                       && $0.id.utf8.allSatisfy({ (97...122).contains($0) }) && Self.plain($0.label, 32) })
             else { return nil }
         } else {
-            guard doc.profile == "offline-web", Self.plain(doc.scene.display, 32) else { return nil }
+            guard ["offline-web","web"].contains(doc.profile), Self.plain(doc.scene.display, 32) else { return nil }
         }
         document = doc
     }

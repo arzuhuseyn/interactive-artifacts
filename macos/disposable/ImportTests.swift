@@ -122,6 +122,12 @@ struct ImportTests {
     static func main() async throws {
         let resources = Bundle.main.resourceURL!
         NSApplication.shared.setActivationPolicy(.prohibited)
+        if CommandLine.arguments.contains("--test-connected-only") {
+            try await checkConnected(resources)
+            try await checkWebStorage(resources.appendingPathComponent("publishing"))
+            print("DONE")
+            return
+        }
         let fixture = resources.appendingPathComponent("publishing/signed.ia")
         let signed = try SceneReader.verify(SceneSnapshot.read(fixture))
         precondition(signed.scene.document.publisher?.count == 64)
@@ -461,7 +467,95 @@ struct ImportTests {
         precondition(helper.isTerminated && playback.running == nil)
         print("PASS reused one idle helper and quit")
         try await checkWebStorage(resources.appendingPathComponent("publishing"))
+        try await checkConnected(resources)
         print("DONE")
+    }
+
+    @MainActor
+    static func checkConnected(_ resources: URL) async throws {
+        let player = Playback()
+        let item = try SceneReader.verify(SceneSnapshot.read(resources.appendingPathComponent("connected.ia")))
+        func waitForColor(green: Bool) async throws {
+            for _ in 0..<240 {
+                if let image = player.image, let data = image.dataProvider?.data {
+                    let pixel = CFDataGetBytePtr(data)! + image.height/2 * image.bytesPerRow + image.width/2 * 4
+                    if green ? (pixel[1] > 170 && pixel[2] < 90) : (pixel[2] > 170 && pixel[1] < 90) { return }
+                }
+                try await Task.sleep(nanoseconds:50_000_000)
+            }
+            if let image = player.image, let data = image.dataProvider?.data {
+                let pixel = CFDataGetBytePtr(data)! + image.height/2 * image.bytesPerRow + image.width/2 * 4
+                fatalError("Color \(pixel[2]) \(pixel[1]) \(pixel[0]), online=\(player.online), expected green=\(green)")
+            }
+            fatalError("Missing connection result green=\(green) • \(player.status)")
+        }
+        func click(_ x:Int) async throws {
+            try await Task.sleep(nanoseconds:220_000_000)
+            for type in ["mouseDown","mouseUp"] {
+                player.send(["type":type,"x":x,"y":32,"button":"left","clickCount":1,"modifiers":[]])
+            }
+        }
+        func expect(_ operation:String) async throws -> AccessRequest {
+            for _ in 0..<120 where player.request == nil { try await Task.sleep(nanoseconds:50_000_000) }
+            guard let request = player.request, request.operation == operation else {
+                fatalError("Expected \(operation), got \(player.request?.operation ?? player.status)")
+            }
+            return request
+        }
+        let forms = try SceneReader.verify(SceneSnapshot.read(resources.appendingPathComponent("forms.ia")))
+        player.start(forms,remember:false)
+        for _ in 0..<160 where !player.ready { try await Task.sleep(nanoseconds:50_000_000) }
+        try await click(80)
+        let pick = try await expect("file.pick")
+        player.finishAccess(pick,#"{"name":"sample.txt","type":"text/plain","data":"YQ=="}"#)
+        try await click(240)
+        let photo = try await expect("camera.photo")
+        player.finishAccess(photo,"data:image/jpeg;base64,YQ==")
+        try await click(400)
+        let audio = try await expect("microphone.clip")
+        player.finishAccess(audio,"data:audio/mp4;base64,YQ==")
+        try await click(560)
+        let download = try await expect("file.download")
+        precondition(download.download?.1 == Data("sample.txt, photo.jpg, clip.m4a".utf8))
+        player.finishAccess(download,nil)
+        print("PASS file input, simulated capture and generated download")
+        player.start(item,remember:false)
+        try await waitForColor(green:false)
+        precondition(player.request == nil)
+        let live = CommandLine.arguments.contains("--test-public-image")
+        for allow in live ? [false,true] : [false] {
+            let key = "ia.origins." + item.packageID
+            UserDefaults.standard.removeObject(forKey:key)
+            player.start(item,remember:allow,online:true)
+            for _ in 0..<200 where player.request == nil { try await Task.sleep(nanoseconds:50_000_000) }
+            guard let request = player.request, request.operation == "origin.data", request.value == "https://iafiles.com"
+                else { fatalError("Missing website permission • \(player.status)") }
+            if allow {
+                try await Task.sleep(nanoseconds:4_500_000_000)
+                precondition(player.request?.id == request.id)
+                player.rememberOrigin(request)
+                precondition(UserDefaults.standard.stringArray(forKey:key) == ["origin.data https://iafiles.com"])
+            } else { player.finishAccess(request,nil) }
+            try await waitForColor(green:allow)
+            if allow {
+                try await click(100)
+                let frame = try await expect("origin.code")
+                precondition(frame.value == "https://iafiles.com")
+                player.approve(frame)
+                let socket = try await expect("origin.data")
+                precondition(socket.value == "wss://updates.example.org")
+                player.finishAccess(socket,nil)
+                let fetch = try await expect("origin.data")
+                precondition(fetch.value == "https://api.example.org")
+                player.finishAccess(fetch,nil)
+                player.forgetOrigins()
+                precondition(UserDefaults.standard.object(forKey:key) == nil)
+                print("PASS frame request, separate code approval, WSS, fetch, remember and revoke")
+            }
+            player.stop()
+            precondition(!player.online && player.running == nil)
+        }
+        print("PASS offline, permission prompt, denial, teardown, live image=\(live)")
     }
 
     @MainActor
@@ -485,7 +579,7 @@ struct ImportTests {
                 }
                 try await Task.sleep(nanoseconds: 50_000_000)
             }
-            fatalError("Unexpected storage state for \(name), saved=\(saved), remember=\(remember), reset=\(reset) · \(player.status)")
+            fatalError("ready=\(player.ready) frame=\(player.image?.width ?? 0) Unexpected storage state for \(name), saved=\(saved), remember=\(remember), reset=\(reset) · \(player.status)")
         }
         try await open("first", saved:false, reset:true)
         try await open("second", saved:true)

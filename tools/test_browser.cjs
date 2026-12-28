@@ -115,6 +115,39 @@ async function run(){
       assert.equal(page.frames().length,1);
     }
     assert(requests.every(([,url])=>!url.startsWith('https:')));
+    await page.locator('#file').setInputFiles('fixtures/public-site.ia');
+    await page.locator('#metadata').filter({hasText:'https://api.example.org'}).waitFor();
+    await page.locator('#play').click();
+    const publicPage=page.frameLocator('#surface iframe');
+    await publicPage.locator('output').filter({hasText:'42'}).waitFor();
+    assert.equal(await publicPage.locator('body').evaluate(el=>getComputedStyle(el).color),'rgb(17, 26, 42)');
+    await publicPage.locator('img').evaluate(img=>img.decode());
+    assert.equal(await publicPage.locator('body').evaluate(()=>new Promise(resolve=>{
+      const req=new XMLHttpRequest();
+      req.open('GET','/_assets/math.js');
+      req.onload=()=>resolve(req.responseText.length>0);
+      req.onerror=()=>resolve(false);
+      req.send();
+    })),true);
+    await publicPage.locator('button').click();
+    assert.equal(await publicPage.locator('output').innerText(),'clicked');
+    await publicPage.locator('a').click();
+    await publicPage.locator('output').filter({hasText:'local'}).waitFor();
+    await page.locator('#stop').click();
+    console.log('PASS plain web folder, SVG, inline CSS/JS, modules, Wasm, nested page and state');
+    if(process.env.IA_FRONTENDS){
+      for(const framework of ['React','Vue','Svelte']){
+        const archive=path.join(process.env.IA_FRONTENDS,framework.toLowerCase()+'.ia');
+        if(framework==='Svelte'&&!fs.existsSync(archive))continue;
+        await page.locator('#file').setInputFiles(archive);
+        await page.locator('#play').click();
+        const button=page.frameLocator('#surface iframe').locator('button');
+        await button.filter({hasText:framework+' 0'}).click();
+        await button.filter({hasText:framework+' 1'}).waitFor();
+        await page.locator('#stop').click();
+        console.log('PASS production build and interaction',framework);
+      }
+    }
     const providers=[];
     await page.route('https://**',async route=>{
       providers.push(route.request().url());
@@ -161,6 +194,43 @@ async function run(){
     assert.deepEqual(errors,[]);
     assert(requests.every(([method,url])=>method==='GET'&&(url.startsWith(base+'/')||url.startsWith('blob:')||url.startsWith('data:')||providers.includes(url))));
     console.log('PASS browser layout, review, isolation and reset');
+    // Simulate the hosted site with the local build and no external network.
+    const hosted=await browser.newPage();
+    hosted.setDefaultTimeout(5000);
+    const remote=[];
+    await hosted.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!=='https://iafiles.com')return route.abort();
+      const name=url.pathname.slice(1);
+      const filename=path.join(root,name);
+      if(!fs.existsSync(filename)||!fs.statSync(filename).isFile())return route.abort();
+      if(['mark.png','site.js'].includes(name) && route.request().frame()!==hosted.mainFrame())remote.push(name);
+      return route.fulfill({path:filename,contentType:mime[path.extname(filename)]||'application/octet-stream'});
+    });
+    await hosted.goto('https://iafiles.com/player.html');
+    await hosted.locator('#file').setInputFiles('fixtures/connected.ia');
+    const data=hosted.locator('#siteList input[name=data][value="https://iafiles.com"]');
+    await data.waitFor();
+    assert.equal(await data.isChecked(),false);
+    await hosted.locator('#play').click();
+    const image=hosted.frameLocator('#surface iframe').locator('img');
+    await image.waitFor();
+    assert.equal(await image.evaluate(el=>el.naturalWidth),0);
+    assert.deepEqual(remote,[]);
+    await hosted.locator('#connections').click();
+    await data.check();
+    await hosted.locator('#play').click();
+    await image.evaluate(el=>el.decode());
+    assert.deepEqual(remote,['mark.png']);
+    const blocked=await image.evaluate(()=>new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.onerror=()=>resolve(true);script.onload=()=>resolve(false);
+      script.src='https://iafiles.com/site.js';document.head.append(script);
+    }));
+    assert.equal(blocked,true);
+    assert.deepEqual(remote,['mark.png']);
+    await hosted.locator('#stop').click();
+    console.log('PASS hosted origin choices, credentialless preview, CSP denial, allowed image and teardown');
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

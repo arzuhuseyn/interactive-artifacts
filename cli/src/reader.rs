@@ -59,7 +59,11 @@ pub fn worker(mode: &str) -> io::Result<()> {
     )?;
     writeln!(
         out,
-        "Network: false\nStorage: false\nPackage SHA-256: {}",
+        "Network: {}\nStorage: false\nPackage SHA-256: {}",
+        m.origins().map_or_else(
+            || "false".to_string(),
+            |o| format!("requires approval (declared origins: {})", o.join(", "))
+        ),
         report.package_id
     )?;
     writeln!(
@@ -129,7 +133,7 @@ pub fn lab_assets() -> io::Result<()> {
         .map(|(name, bytes)| serde_json::json!([name, bytes.len(), report.manifest.files[name]]))
         .collect();
     let header = serde_json::to_vec(&serde_json::json!({
-        "entry":report.manifest.entry, "packageID": report.package_id, "storageID":report.storage_id(), "files":inventory
+        "profile":report.manifest.profile,"origins":report.manifest.origins(),"entry":report.manifest.entry, "packageID": report.package_id, "storageID":report.storage_id(), "files":inventory
     }))?;
     let mut out = io::stdout().lock();
     out.write_all(&(header.len() as u32).to_be_bytes())?;

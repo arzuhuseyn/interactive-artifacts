@@ -15,6 +15,8 @@ final class Playback: ObservableObject {
     @Published var videoGrants = Set<String>()
     var brokerSucceeded: Bool?
     var accessChannel: NSXPCConnection?
+    @Published private(set) var online = false
+    @Published var originGrants = Set<String>()
     var digest = ""
     @Published private(set) var remembersData = true
     private var resetOnStart = false
@@ -73,6 +75,8 @@ final class Playback: ObservableObject {
     }
 
     func stop() {
+        if online { shutdown(); return }
+        originGrants.removeAll()
         cancelAccess()
         Self.closeVideo(videoPanel)
         videoPanel = nil
@@ -91,6 +95,7 @@ final class Playback: ObservableObject {
     }
 
     func shutdown() {
+        online = false
         launchID = nil
         connected = false
         surface?.stop()
@@ -106,12 +111,14 @@ final class Playback: ObservableObject {
         status = "Playback ended unexpectedly. Try Reload."
     }
 
-    func warm() {
+    func warm(allowNetwork: Bool = false) {
+        if online != allowNetwork { shutdown() }
         if running?.isTerminated == true { shutdown() }
         guard launchID == nil else { return }
         let id = UUID()
         launchID = id
-        let connection = NSXPCConnection(serviceName:"local.ia.player.launcher")
+        online = allowNetwork
+        let connection = NSXPCConnection(serviceName:online ? "local.ia.player.connected" : "local.ia.player.launcher")
         launcher = connection
         connection.remoteObjectInterface = NSXPCInterface(with:EngineProtocol.self)
         connection.resume()
@@ -171,10 +178,10 @@ final class Playback: ObservableObject {
         channel.begin(handle)
     }
 
-    func start(_ snapshot: SceneSnapshot, remember: Bool = true, reset: Bool = false) {
+    func start(_ snapshot: SceneSnapshot, remember: Bool = true, reset: Bool = false, online: Bool = false) {
         stop()
         guard snapshot.scene.web else { return }
-        warm()
+        warm(allowNetwork:online && snapshot.scene.document.profile == "web")
         guard launchID != nil else { return }
         generation = generation == .max ? 1 : generation + 1
         status = "Opening artifact…"
@@ -182,13 +189,14 @@ final class Playback: ObservableObject {
         digest = snapshot.packageID
         videoGrants = remember && !reset ? Set(UserDefaults.standard.stringArray(forKey:videoKey) ?? []) : []
         remembersData = remember
+        if remember && !reset { originGrants = Set(UserDefaults.standard.stringArray(forKey:originKey) ?? []) }
         resetOnStart = reset && remember
         let saved = UserDefaults.standard.integer(forKey:"ia.zoom." + digest)
         zoom = Self.zoomSteps.contains(saved) ? saved : 100
         pending = snapshot
         deadline = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 12_000_000_000)
-            if !Task.isCancelled, self?.starting == true { self?.failed() }
+            if !Task.isCancelled, self?.starting == true, self?.online == false { self?.failed() }
         }
         submit()
     }
