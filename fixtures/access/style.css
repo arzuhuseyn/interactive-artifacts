@@ -1,0 +1,6 @@
+body{background:#10232b;color:#effbf4;margin:0;font:16px system-ui}
+main{padding:24px;max-width:780px}
+button{width:158px;height:44px;background:#aeefde;color:#12333c;border:none;border-radius:12px;margin:4px;font:600 14px system-ui}
+button:hover{background:white}
+textarea{width:95%;height:90px;padding:12px;border:0;border-radius:10px;font:16px system-ui}
+output{display:block;color:#a6e5dc;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}

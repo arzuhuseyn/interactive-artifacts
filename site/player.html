@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Web Player · Interactive Artifacts</title>
+<link rel="icon" href="mark.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="player.css">
+<script defer src="player.js"></script></head>
+<body>
+<header><a class="brand" href="./"><img src="mark.png" width="44" height="44" alt="">IA Web Player</a>
+<nav><a href="developers.html#browser">Compatibility</a><button id="open" class="primary">Open file</button></nav></header>
+<main>
+<input type="file" id="file" accept=".ia" hidden>
+<p id="status" role="status"></p>
+<div id="welcome">
+<div id="drop"><small>WEB PLAYER &nbsp; / &nbsp; BETA</small><h1>Drop a <span>.ia</span> file</h1>
+<p>Inspect it in your browser. The player reads the file on this device.</p>
+<button id="pick" class="primary">Choose a file ↑</button><p class="fine">Offline-web · Up to 16 MiB · Only play code you trust</p></div>
+<div class="flex"><h2>Try an artifact</h2><a href="developers.html">Build your own ↗</a></div>
+<div class="samples" id="examples"></div>
+</div>
+<section id="review" hidden>
+<small>FILE REVIEW</small><h2 id="title" dir="auto"></h2><p id="description" dir="auto"></p>
+<dl id="metadata"></dl>
+<details><summary>File inventory</summary><ul id="inventory"></ul></details>
+<p><strong>Only run code you trust.</strong> Verification checks file integrity. Scripts could show misleading content, make network attempts or freeze this tab. The browser preview has temporary storage and no native permissions. Stop discards changes.</p>
+<div class="actions"><button id="play" class="primary">Trust and play →</button><button id="cancel">Cancel</button></div>
+</section>
+<div id="playing" hidden>
+<div class="bar"><button id="stop">← Stop</button><strong id="name" dir="auto"></strong><button id="expand">Expand</button></div>
+<div id="surface"></div></div>
+</main>
+<footer><a href="RUST-NOTICES.txt">Licenses</a><a href="developers.html#browser">Web player limitations</a><a href="developers.html#privacy">Privacy</a></footer>
+</body></html>

@@ -1,0 +1,5 @@
+{
+  "profile":"offline-web","title":"Tide","version":"1.0.0",
+  "description":"An eight-second study in light and surf. Scrub the film and mix the sound of the shore.",
+  "entry":"index.html","files":["index.html","main.js","style.css","media/light.webm","media/surf.wav"]
+}

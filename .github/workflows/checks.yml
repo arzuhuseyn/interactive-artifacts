@@ -1,0 +1,44 @@
+name: IA checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.12
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: make test test-access
+      - run: rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
+      - run: make test-site
+      - run: cd authoring && npm ci --ignore-scripts && node bundle.js --check
+      - run: make mcp-setup test-mcp
+      - run: make chromium-setup test-storage finder-app import-test-app
+      - run: IA_CAPTURE_TEST=1 python3 tools/test_publishing.py
+      - run: .venv/bin/python tools/check.py .build/IAImportTest.app/Contents/Resources/publishing/signed.ia
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      IA_BIN: target/release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo build --locked --release -p iactl
+      - run: python tools/test_publishing.py
+      - run: npm ci --ignore-scripts
+        working-directory: chromium
+      - run: node chromium/node_modules/electron/install.js
+      - run: node windows/package.cjs
+      - run: node windows/test.cjs
+      - run: node windows/smoke.cjs

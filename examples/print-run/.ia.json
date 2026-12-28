@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Print run",
+  "description": "Plan the number of prints in an edition.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "main.js",
+    "style.css",
+    "values.json"
+  ]
+}

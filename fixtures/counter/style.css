@@ -1,0 +1,6 @@
+body { margin: 0; display: grid; min-height: 100vh; place-items: center; background: #0b1c2b; color: #eff8ff; font: 18px system-ui; }
+main { text-align: center; }
+h1 { font-size: 1.2rem; }
+output { display: block; font-size: 6rem; font-variant-numeric: tabular-nums; }
+button { margin: 1rem .25rem; padding: .6rem 1rem; border: 0; border-radius: .5rem; font: inherit; cursor: pointer; }
+#add { background: #6ae3ce; }

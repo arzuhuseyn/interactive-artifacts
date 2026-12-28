@@ -1,0 +1,7 @@
+{
+  "name": "ia-chromium-lab",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "devDependencies": { "electron": "45.8.2" }
+}

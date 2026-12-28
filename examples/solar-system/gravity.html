@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity · Solar System</title>
+<link rel="stylesheet" href="assets/night.css">
+<script type="module" src="lib/experiments.js"></script>
+</head><body>
+<nav><strong>✳ SOLAR SYSTEM</strong><a href="index.html">Atlas</a><a href="gravity.html" aria-current="page">Gravity</a><a href="quiz.html">Quiz</a></nav>
+<main id="gravity"><canvas aria-label="Falling balls on Earth and a selected planet"></canvas>
+<aside><small>02 / Experiment</small><h1>Free fall</h1>
+<p>Drop two balls from rest. Compare the time to fall the same distance at constant gravity, ignoring air resistance.</p>
+<select aria-label="Comparison planet"><option>Mercury</option><option>Venus</option><option>Earth</option><option>Mars</option><option>Jupiter</option><option>Saturn</option><option>Uranus</option><option>Neptune</option></select>
+<p><label>Height · <b id="height"></b><input type="range" min="1" max="60" value="20"></label></p>
+<div class="row"><button>Drop both</button><output></output></div></aside></main>
+<footer><span>Orbit &amp; gravity ratios · NASA NSSDC</span><span id="visited"></span></footer>
+</body></html>

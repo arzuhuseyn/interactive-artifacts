@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Slipstream",
+  "description": "Race through a neon mountain pass. Collect cyan arches, dodge traffic and chase your best score.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "style.css",
+    "main.js",
+    "ia-preview.png"
+  ]
+}

@@ -1,0 +1,42 @@
+# Local builds and package managers
+/.build/
+/target/
+.cache/
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+*.tsbuildinfo
+*.log
+
+# Local macOS and editor state
+.DS_Store
+._*
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.dSYM/
+.idea/
+.vscode/
+*.swp
+
+# Local credentials and agent settings
+.env
+.env.*
+!.env.example
+*.p12
+*.mobileprovision
+.mcp.json
+
+# Scratch projects, archives and private notes
+/hello/
+/hello-native/
+/scratch/
+/internal/
+/notes/
+/plans/
+/progress.md
+/*.ia
+/*.zip
+.ia-build/
+*.ia-key

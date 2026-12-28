@@ -1,0 +1,8 @@
+{
+  "profile":"offline-web",
+  "title":"Patchwork",
+  "description":"Paint a tiny quilt. Reopen this file to keep working on your design.",
+  "version":"1.0.0",
+  "entry":"index.html",
+  "files":["index.html","style.css","main.js","ia-project.json"]
+}

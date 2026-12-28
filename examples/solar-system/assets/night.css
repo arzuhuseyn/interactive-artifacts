@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+:root{font:15px/1.5 system-ui;color:#eff3ff;background:#070c1e;color-scheme:dark;--hot:#ffcc87}
+body{margin:0 auto;padding:0 4vw 32px;max-width:1280px;min-height:100vh;background:radial-gradient(ellipse at 30% 30%,#22284a88,transparent 65%)}
+nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{padding:21px 0;border-bottom:1px solid #ffffff24}
+nav strong{margin-right:auto;letter-spacing:3px;font-size:12px;color:var(--hot)}
+a,button,select{font:inherit;text-decoration:none;color:inherit;background:#f0f3ff09;border:1px solid #ffffff24;cursor:pointer;border-radius:30px;padding:8px 17px}
+a:hover,button:hover,a[aria-current]{background:var(--hot);color:#171426}
+h1{font:500 clamp(38px,5vw,72px)/1.04 Georgia;letter-spacing:-.04em;margin:12px 0 20px}
+h2{font-weight:500;line-height:1.26}
+small,dt,footer{font:12px monospace;letter-spacing:1px;text-transform:uppercase;color:#acb9d1}
+p,footer{color:#bbc6de}
+main{display:grid;grid-template-columns:1.55fr 1fr;gap:4vw;align-items:center;padding:22px 0}
+canvas{display:block;width:100%;aspect-ratio:1}
+#map{cursor:pointer}
+aside{padding:22px 0}
+#links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:17px 0}
+#links a{padding:9px;font-size:14px}
+#links a:before{content:'●';color:var(--color);padding:0 7px;text-shadow:0 0 7px #14172e}
+#links a:nth-child(1){--color:#b4a195}#links a:nth-child(2){--color:#eab45f}#links a:nth-child(3){--color:#56bbff}#links a:nth-child(4){--color:#fc7553}#links a:nth-child(5){--color:#eebb94}#links a:nth-child(6){--color:#f9ddad}#links a:nth-child(7){--color:#8fefea}#links a:nth-child(8){--color:#618aff}
+input{accent-color:var(--hot);width:100%}
+dd{color:var(--hot);font-size:26px;margin:0 0 18px;font-variant-numeric:tabular-nums}
+footer{padding-top:18px;border-top:1px solid #ffffff24;justify-content:space-between;font-size:11px}
+article{max-width:600px;margin:8vh auto}
+article button{display:block;width:100%;text-align:left;margin:12px 0}
+[hidden]{display:none}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:0}canvas{max-width:440px;margin:auto}nav{gap:6px}nav a{font-size:13px;padding:6px 12px}}

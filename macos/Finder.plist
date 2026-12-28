@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSCameraUsageDescription</key><string>Take one photo for the artifact you approved in IA Player.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Record a two-second clip for the artifact you approved in IA Player.</string>
+    <key>CFBundleIconFile</key><string>Player.icns</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeIconFile</key><string>Artifact.icns</string>
+			<key>CFBundleTypeName</key>
+			<string>Interactive Artifact</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>local.ia.interactive-artifact</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>IA Player</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.ia.player.finder</string>
+	<key>CFBundleName</key>
+	<string>IA Player</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.3.0</string>
+	<key>CFBundleVersion</key>
+	<string>6</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Interactive Artifact</string>
+			<key>UTTypeIconFile</key><string>Artifact.icns</string>
+			<key>UTTypeIdentifier</key>
+			<string>local.ia.interactive-artifact</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>ia</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

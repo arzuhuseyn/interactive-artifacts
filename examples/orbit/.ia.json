@@ -1,0 +1,12 @@
+{
+  "profile": "offline-web",
+  "title": "Orbit Loom",
+  "description": "Draw luminous paths in a gravity well. Drag to launch a comet.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "main.js",
+    "style.css"
+  ]
+}

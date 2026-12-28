@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Unfinished Consciousness",
+  "description": "An interactive essay in five movements about perception, time and memory.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "style.css",
+    "main.js",
+    "ia-preview.png"
+  ]
+}

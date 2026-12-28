@@ -1,0 +1,7 @@
+# Privacy and reporting
+
+The static site has no analytics, sign-in or upload endpoint. Opening the site or selecting a gallery example requests static files from its host. The host can receive ordinary web request metadata such as your IP address. The file picker reads a selected archive in browser memory. The site does not send its contents to a server for verification. Running someone else’s JavaScript carries additional risks described in the browser guide.
+
+The macOS Player can store progress on this Mac with your approval. Turn off remembering for a private session. Use Access → Clear saved data to reset a document. Shared copies and some signed revisions may share storage. Approving a native action can disclose information to the artifact or an HTTPS destination. Check the entire request before granting access.
+
+For ordinary issues, include platform, version, profile and steps using a minimal non-sensitive example. Remove personal data and keys. For a suspected security issue use the repository’s private reporting channel when enabled or request a private contact before providing details. Do not post confidential files in public issues.

@@ -1,0 +1,19 @@
+@font-face{font-family:Space;src:url("fonts/space.woff2") format("woff2");font-weight:700}
+*{box-sizing:border-box}
+body{background:#f8f6ef;color:#192f31;margin:auto;padding:5vw;max-width:1280px;font:16px system-ui}
+header,.meta,nav{display:flex;align-items:center;justify-content:space-between}
+header{border-bottom:1px solid #aeb8af;padding-bottom:22px}
+header b{font:700 28px Space,sans-serif;letter-spacing:-.05em}
+header span,.meta,#palette{font:12px Menlo,monospace;letter-spacing:.04em}
+main{display:grid;grid-template-columns:1.28fr 1fr;gap:6vw;align-items:center;margin-top:5vw}
+figure{margin:0;padding:16px;background:white;box-shadow:0 12px 30px #18271716,0 1px 3px #16201826;transform:rotate(-1.5deg)}
+img{display:block;width:100%;height:auto}
+h1{font:700 clamp(38px,6.1vw,80px)/1.05 Space,sans-serif;letter-spacing:-.065em;margin:20px 0}
+p{color:#51605e;line-height:1.55;max-width:36ch}
+#palette{display:grid;grid-template-columns:repeat(5,1fr);margin:32px 0 42px;font-size:clamp(9px,1vw,12px);text-align:center;letter-spacing:0}
+#palette i{display:block;height:54px;margin-bottom:10px}
+nav{justify-content:flex-start;gap:12px}
+button{color:inherit;background:none;border:1px solid;padding:12px 18px;font:700 16px Space,sans-serif;border-radius:32px;cursor:pointer}
+#next{background:#192f31;color:white}
+button:hover{transform:translateY(-2px)}
+@media(max-width:720px){main{grid-template-columns:1fr}figure{max-width:390px;margin:auto}header span{font-size:10px}header b{font-size:22px}}

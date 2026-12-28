@@ -1,0 +1,1 @@
+{"title":"Print run","description":"Plan the number of prints in an edition.","display":"number","output":"Total prints","controls":[{"label":"Editions","kind":"slider","min":1,"max":12,"initial":4,"op":"start"},{"label":"Prints each","kind":"stepper","min":1,"max":50,"initial":10,"op":"multiply"}]}

@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Koi",
+  "description": "A living pond. Feed the school, stir the water and switch to moonlight.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "style.css",
+    "main.js",
+    "ia-preview.png"
+  ]
+}

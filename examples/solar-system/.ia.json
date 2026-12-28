@@ -1,0 +1,26 @@
+{
+  "profile": "offline-web",
+  "title": "Solar System",
+  "description": "Visit eight worlds, compare gravity and test your knowledge.",
+  "version": "1.0.1",
+  "entry": "index.html",
+  "files": [
+    "assets/night.css",
+    "gravity.html",
+    "index.html",
+    "lib/art.js",
+    "lib/atlas.js",
+    "lib/experiments.js",
+    "lib/worlds.js",
+    "planets/earth.html",
+    "planets/jupiter.html",
+    "planets/mars.html",
+    "planets/mercury.html",
+    "planets/neptune.html",
+    "planets/saturn.html",
+    "planets/uranus.html",
+    "planets/venus.html",
+    "quiz.html",
+    "ia-preview.png"
+  ]
+}

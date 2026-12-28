@@ -1,0 +1,12 @@
+[package]
+name = "ia-web-reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ia-core = { path = "../core" }
+serde_json = "1"

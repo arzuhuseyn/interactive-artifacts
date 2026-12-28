@@ -1,0 +1,41 @@
+{
+  "waves": {
+    "title": "Wave Studio",
+    "digest": "f9ae791cabdd6532ad09f09281987c41226c6260edf67e00c470fbcb647f34d8",
+    "preview": "≈"
+  },
+  "shore": {
+    "title": "Shore Studies",
+    "digest": "0641a4e96305399539c81ad8f5ab67204adf358baeaf677ccb1c7ff004a90e31",
+    "preview": "3 prints"
+  },
+  "gust": {
+    "title": "Gust",
+    "digest": "ce61853fe0951cfcc7f64cafcb9d284941f04160fd56fc4072333ca05cd4ae83",
+    "preview": "Fly",
+    "previousDigest": "ec5178fe5a5c2f433242d6d0c71ad7913635ceb634534338632476e15d14fa84"
+  },
+  "bloom": {
+    "title": "Bloom",
+    "digest": "c97525618d2308ab17ab5940d4adf04a4177cfc28ad0a1328ce0054c4e82553c",
+    "preview": "5 × 5",
+    "previousDigest": "e56d64eac3d9f49105315f68da59f570ed0f228d489ecf4dc98a63ff46c0b79f"
+  },
+  "orbit": {
+    "title": "Orbit Loom",
+    "digest": "0db2984af5682edf2c2d7ee0876d4a29a38f5c8a724b25eb7387c7a94e689586",
+    "preview": "5 bodies",
+    "previousDigest": "aa50e61a6ec22e54ba77fa59c47768b465e8d6835ab4a1d30a37a8e7fcd915d9"
+  },
+  "solar-system": {
+    "title": "Solar System",
+    "digest": "9429196ea2f540e661c395dd18618baad955f9b87bbb48da7d74c29b6a23acec",
+    "preview": "8 worlds",
+    "previousDigest": "128e0af7e4f067bedac2a71fb67c49e4eb79c32f5ed724be193982924f815a3d"
+  },
+  "tide": {
+    "title": "Tide",
+    "digest": "5809ad76519cf16406baa1a9b55388ff167da05ae278c827bbb9ef5f0e79603b",
+    "preview": "8 seconds"
+  }
+}

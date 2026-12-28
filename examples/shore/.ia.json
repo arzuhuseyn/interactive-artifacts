@@ -1,0 +1,5 @@
+{
+  "profile":"offline-web","title":"Shore Studies","description":"An interactive collection of three coastal color studies.",
+  "version":"1.0.0","entry":"pages/index.html",
+  "files":["pages/index.html","style.css","main.js","art/dawn.png","art/noon.png","art/dusk.png","fonts/space.woff2","fonts/license.json","data/prints.json"]
+}

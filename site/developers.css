@@ -1,0 +1,18 @@
+.guide{border:0;gap:5%;padding-top:46px}
+aside{max-height:88vh;overflow:auto;gap:6px;top:22px}
+aside a{padding:5px 10px;border-radius:8px;line-height:1.35}
+aside a:hover,aside a.current{color:var(--ink);background:#e8e2fd;text-decoration:none}
+aside input{border:1px solid var(--line);border-radius:8px;font:inherit;padding:9px;margin-bottom:8px;cursor:text}
+section{max-width:100%;min-width:0}
+section h2{font-size:clamp(34px,4vw,48px)}
+section h3{margin:38px 0 12px}
+section h4{font-size:18px}
+li{margin:7px 0}
+pre{white-space:pre;max-width:100%;overflow:auto}
+p code,li code,td code{background:#eeebe6;padding:2px 3px;border-radius:4px}
+table{display:block;overflow-x:auto;border-collapse:collapse;font-size:15px;margin-top:24px}
+td,th{border-bottom:1px solid var(--line);padding:10px 12px;min-width:120px;vertical-align:top;text-align:left}
+th{background:#eae5ff}
+section a{color:#4932a0}
+@media(max-width:760px){.guide{padding-top:20px}aside{display:grid;position:static;max-height:215px;margin-bottom:24px;border:1px solid var(--line);border-radius:12px;padding:12px}aside input{min-height:40px}}
+section img{display:block;width:100%;height:auto;border-radius:12px;margin:20px 0}

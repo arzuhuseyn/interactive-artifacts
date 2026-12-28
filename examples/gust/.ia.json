@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Gust",
+  "description": "Launch a paper swift through the floating gates at sunset.",
+  "version": "1.0.1",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "main.js",
+    "style.css",
+    "ia-preview.png"
+  ]
+}

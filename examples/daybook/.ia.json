@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Daybook",
+  "description": "A private feed for short memos. Bookmark, search and share individual entries.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "style.css",
+    "main.js",
+    "ia-preview.png"
+  ]
+}

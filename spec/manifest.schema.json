@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Interactive Artifact 0.1\u20130.3",
+  "type": "object",
+  "required": [
+    "format",
+    "profile",
+    "version",
+    "title",
+    "description",
+    "entry",
+    "permissions",
+    "files"
+  ],
+  "properties": {
+    "format": {
+      "enum": [
+        "0.1",
+        "0.2",
+        "0.3"
+      ]
+    },
+    "profile": {
+      "enum": [
+        "offline-web",
+        "isolated-html-v1"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 32
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "\\.html$"
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "storage"
+      ],
+      "properties": {
+        "network": {
+          "const": false
+        },
+        "storage": {
+          "const": false
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 127,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160,
+        "pattern": "^[a-z0-9][a-z0-9._/-]*\\.(html|css|js|json|png|jpg|webp|woff2|mp3|wav|ogg|m4a|mp4|webm)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$",
+        "maxLength": 64
+      }
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}\\.[a-f0-9]{128}$",
+      "minLength": 193,
+      "maxLength": 193
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "profile": {
+            "const": "isolated-html-v1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "entry": {
+            "const": "index.html"
+          },
+          "files": {
+            "required": [
+              "index.html",
+              "main.js"
+            ],
+            "maxProperties": 2
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "0.1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "files": {
+            "propertyNames": {
+              "pattern": "^[a-z0-9][a-z0-9._/-]*\\.(html|css|js|json|png|jpg|webp|woff2)$"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "profile": {
+            "const": "offline-web"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "0.3"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "publisher"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "publisher"
+          ]
+        }
+      }
+    }
+  ]
+}

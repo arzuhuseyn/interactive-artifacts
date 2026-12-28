@@ -1,0 +1,8 @@
+{
+  "profile": "isolated-html-v1",
+  "title": "Score keeper",
+  "description": "Track a game up to 21 points. Each button runs a fresh script and retains only the score.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": ["index.html", "main.js"]
+}

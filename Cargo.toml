@@ -1,0 +1,9 @@
+[workspace]
+members = ["core", "cli", "runtime", "web-reader"]
+resolver = "3"
+
+# Player and authoring builds also use the debug CLI for verified transfers.
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

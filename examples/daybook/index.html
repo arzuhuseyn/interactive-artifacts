@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daybook</title><link rel="stylesheet" href="style.css"><script defer src="main.js"></script>
+<body>
+<aside>
+<h1><span class="sun"></span>Daybook</h1>
+<nav><button id="all" data-icon="feed">My feed</button><button id="saved" data-icon="bookmark">Bookmarks</button></nav>
+<section id="topics"><small>TOPICS</small><div id="tags"></div></section>
+<button id="clean">Remove samples</button>
+</aside>
+<main>
+<header><h2>My feed</h2><label><span data-icon="search"></span><input id="search" type="search" aria-label="Search memos" placeholder="Search memos"></label></header>
+<section class="box compose">
+<div class="row"><i></i><textarea rows="2" maxlength="500" placeholder="What’s on your mind?" aria-label="Write a memo"></textarea></div>
+<footer><button id="hash" title="Add a topic"># Topic</button><span id="count">0 / 500</span><button hidden id="cancel">Cancel</button><button id="post">Post memo</button></footer>
+</section>
+<div id="status" role="status"></div><div id="feed"></div>
+</main>
+<article>
+<section class="box stats"><small>YOUR ACTIVITY</small><div><strong id="total"></strong> memos</div><div id="grid"></div><footer>12 weeks ago<span>Today</span></footer></section>
+<section class="box"><small>ON THIS DEVICE</small><p>Only you see this feed. Use the share arrow on a memo to copy it or save it as text.</p><span id="local">● &nbsp; Local feed</span></section>
+</article>
+<dialog><h3></h3><p></p><div id="actions"></div><button id="close">Close</button></dialog>
+</body></html>

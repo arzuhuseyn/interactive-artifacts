@@ -1,0 +1,100 @@
+'use strict';
+const $=s=>document.querySelector(s),file=$('#file'),max=16*1024*1024;
+const gallery={'night-shift':'Night Shift',koi:'Koi',slipstream:'Slipstream',unfinished:'Unfinished Consciousness',daybook:'Daybook',gust:'Gust',bloom:'Bloom'};
+let current=null,worker=null,timeout,revision=0;
+function text(s){return String(s).replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,' ')}
+function node(tag,value){const el=document.createElement(tag);el.textContent=text(value);return el}
+function view(id){
+  $('#open').hidden=id==='playing';
+  for(const name of ['welcome','review','playing'])$('#'+name).hidden=name!==id;
+  $('#status').textContent='';
+  window.scrollTo(0,0);
+}
+function stop(message=''){
+  revision++;clearTimeout(timeout);worker?.terminate();worker=null;current=null;
+  $('#surface').replaceChildren();document.body.classList.remove('expanded');
+  $('#expand').textContent='Expand';view('welcome');$('#status').textContent=message;
+  $('#pick').focus({preventScroll:true});
+}
+async function inspect(input){
+  if(current&& !$('#playing').hidden)return;
+  stop();const token=revision;
+  $('#status').textContent='Checking archive, inventory and signature…';
+  try{
+    const blob=await input;
+    if(token!==revision)return;
+    if(!blob.size||blob.size>max)return stop('Choose a non-empty .ia file up to 16 MiB.');
+    const data=await blob.arrayBuffer();
+    if(token!==revision)return;
+    worker=new Worker('verify.js');
+    timeout=setTimeout(()=>stop('Verification timed out.'),15000);
+    worker.onerror=()=>stop('Reader unavailable. Serve the built site over HTTP or HTTPS.');
+    worker.onmessage=({data})=>{
+      if(token!==revision)return;
+      clearTimeout(timeout);worker.terminate();worker=null;
+      if(data.error)return stop('Cannot open this file ('+text(data.error)+'). Choose a valid offline-web archive.');
+      current=data;
+      const {manifest:m,publisher,size,id}=data.report;
+      $('#title').textContent=text(m.title);$('#description').textContent=text(m.description);
+      const meta=$('#metadata');meta.replaceChildren();
+      for(const [key,val] of [['Format','IA '+m.format+' · '+m.profile],['Version',m.version],['Contents',data.payload.length+' files · '+Math.ceil(size/1024)+' KiB expanded'],['File SHA-256',id],['Publisher',publisher?'Key fingerprint '+publisher:'Unsigned']])
+        meta.append(node('dt',key),node('dd',val));
+      $('#inventory').replaceChildren(...data.payload.map(([name,bytes])=>node('li',name+' · '+bytes.byteLength+' bytes')));
+      $('details').open=false;view('review');$('#cancel').focus({preventScroll:true});
+    };
+    worker.postMessage(data,[data]);
+  }catch{if(token===revision)stop('Could not read the file. Try another local copy.')}
+}
+function mount(path,storage={}){
+  const frame=document.createElement('iframe');
+  frame.setAttribute('sandbox','allow-scripts');
+  frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; display-capture 'none'");
+  frame.referrerPolicy='no-referrer';frame.title=text(current.report.manifest.title);
+  frame.src='frame.html';
+  // A transferred port keeps session messages scoped to this frame.
+  const snapshot=current;
+  frame.onload=()=>{
+    if(current!==snapshot||!frame.isConnected)return;
+    if(frame.dataset.started)return stop('Playback ended because the frame navigated away.');
+    frame.dataset.started='1';
+    const channel=new MessageChannel();
+    channel.port1.onmessage=({data})=>{
+      if(!frame.isConnected||current!==snapshot)return;
+      if(data?.error)return stop('This page needs desktop playback. Check the compatibility guide.');
+      if(typeof data?.path==='string'&&data.path.endsWith('.html')&&Object.hasOwn(snapshot.report.manifest.files,data.path)
+        &&typeof data.state==='string'&&data.state.length<=1048576){
+        try{mount(data.path,JSON.parse(data.state))}catch{stop('Page change failed.')}
+      }
+    };
+    frame.contentWindow.postMessage({path,files:snapshot.payload,storage},'*',[channel.port2]);
+    frame.focus();
+  };
+  $('#surface').replaceChildren(frame);
+}
+$('#play').onclick=()=>{
+  if(!current)return;
+  view('playing');$('#name').textContent=text(current.report.manifest.title);
+  mount(current.report.manifest.entry);
+};
+$('#expand').onclick=()=>{$('#expand').textContent=document.body.classList.toggle('expanded')?'Restore':'Expand'};
+$('#cancel').onclick=$('#stop').onclick=()=>stop();
+$('#open').onclick=$('#pick').onclick=()=>{
+  file.click();
+};
+file.onchange=()=>{if(file.files.length)inspect(file.files[0]);file.value=''};
+const drop=$('#drop');
+for(const event of ['dragenter','dragover','dragleave','drop'])window.addEventListener(event,e=>{
+  e.preventDefault();drop.classList.toggle('active',event==='dragover');
+  if(event==='drop'&&e.dataTransfer.files.length===1)inspect(e.dataTransfer.files[0]);
+});
+for(const [id,title] of Object.entries(gallery)){
+  const card=node('div',''),link=node('a',title+' ↗'),img=node('img',''),save=node('a','Download .ia ↓');
+  img.src='gallery/'+id+'.png';img.alt='';link.href='?example='+id;link.prepend(img);
+  save.className='save';save.href='gallery/'+id+'.ia';save.download=id+'.ia';
+  card.append(link,save);$('#examples').append(card);
+}
+const example=new URLSearchParams(location.search).get('example');
+if(Object.hasOwn(gallery,example))inspect(fetch('gallery/'+example+'.ia').then(r=>{
+  if(!r.ok||Number(r.headers.get('Content-Length'))>max)throw Error();
+  return r.blob();
+}));

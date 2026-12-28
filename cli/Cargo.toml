@@ -1,0 +1,21 @@
+[package]
+default-run = "iactl"
+name = "iactl"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "iactl"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+ia-core = { path = "../core" }
+png = "0.18"
+serde_json = "1"
+tempfile = "3"
+
+[lib]
+name = "ia_preview"
+crate-type = ["rlib", "staticlib"]

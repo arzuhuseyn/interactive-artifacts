@@ -1,0 +1,9 @@
+[project]
+name = "ia-format-dev"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "cryptography>=46",
+    "jsonschema==4.26.0",
+    "markdown-it-py>=4,<5",
+]

@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Night Shift",
+  "description": "Build a luminous island city. Shape the skyline, plant parks and change the lighting and rotate the island.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "style.css",
+    "main.js",
+    "ia-preview.png"
+  ]
+}

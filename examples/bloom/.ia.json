@@ -1,0 +1,13 @@
+{
+  "profile": "offline-web",
+  "title": "Bloom",
+  "description": "Light every flower in five hand-planted garden puzzles.",
+  "version": "1.0.1",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "main.js",
+    "style.css",
+    "ia-preview.png"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@ia/author",
+  "version": "0.3.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {"types":"./index.d.ts","default":"./index.js"},
+    "./player": {"types":"./player.d.ts","default":"./player.js"}
+  },
+  "engines": {"node": ">=22.12"},
+  "scripts":{"test":"node test.js"}
+}

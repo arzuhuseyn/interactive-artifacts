@@ -1,0 +1,8 @@
+{
+  "profile": "offline-web",
+  "title": "Wave Studio",
+  "description": "Combine two waves and explore interference in a live Canvas plot.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": ["index.html", "main.js", "style.css"]
+}

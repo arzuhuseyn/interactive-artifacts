@@ -1,0 +1,5 @@
+[
+  {"id":"dawn","name":"First light","time":"06:12","colors":["#F6D8AE","#FA653E","#B0523D","#3E8885","#123F42"]},
+  {"id":"noon","name":"High tide","time":"13:48","colors":["#A0DBE5","#FFF2AA","#367EAD","#1957A4","#192F51"]},
+  {"id":"dusk","name":"Blue hour","time":"19:36","colors":["#B8ABDC","#FFAF71","#775B99","#464686","#242645"]}
+]

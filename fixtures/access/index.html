@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Access notebook</title>
+<link rel="stylesheet" href="style.css"><script defer src="main.js"></script>
+<main>
+<button data-op="storage.write">Save note</button><button data-op="storage.read">Restore note</button>
+<button data-op="file.open">Import text</button><button data-op="file.save">Export text</button>
+<button data-op="clipboard.read">Paste</button><button data-op="clipboard.write">Copy</button>
+<button data-op="network.get">Get example.com</button>
+<button data-op="camera.photo">Take photo</button><button data-op="microphone.clip">Record clip</button>
+<h1>Access notebook</h1>
+<p>Choose an action, then review the request in IA Player.</p>
+<textarea aria-label="Note" maxlength="8192">My private note</textarea>
+<output aria-live="polite"></output><img hidden alt="Camera capture"><audio hidden controls></audio>
+</main></html>

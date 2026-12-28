@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Capacity desk</title><link rel="stylesheet" href="style.css"></head>
+<body><main><small>IA / FIELD NOTES 02</small><h1>Capacity desk</h1><p>Estimate the payload delivered in a day.</p>
+<label for="launches">Daily launches</label><input id="launches" type="number" value="10000" min="0" max="1000000000">
+<label for="size">MiB per launch</label><input id="size" type="number" value="2" min="0" max="16" step="any">
+<output aria-live="polite"></output><p>Assumes a full download at each launch. Excludes cache hits, retries and protocol overhead.</p></main><script src="main.js"></script></body></html>

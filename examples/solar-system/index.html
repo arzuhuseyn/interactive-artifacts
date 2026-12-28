@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas · Solar System</title>
+<link rel="stylesheet" href="assets/night.css">
+<script type="module" src="lib/atlas.js"></script>
+</head><body>
+<nav><strong>✳ SOLAR SYSTEM</strong><a href="index.html" aria-current="page">Atlas</a><a href="gravity.html">Gravity</a><a href="quiz.html">Quiz</a></nav>
+<main><canvas id="map" aria-label="Animated solar system"></canvas>
+<aside><small>01 / Orbital atlas</small><h1>Eight worlds</h1>
+<p>Choose a planet to explore. Orbital periods are proportional. Sizes and distances are illustrative.</p>
+<div id="links"><a href="planets/mercury.html">Mercury</a><a href="planets/venus.html">Venus</a><a href="planets/earth.html">Earth</a><a href="planets/mars.html">Mars</a><a href="planets/jupiter.html">Jupiter</a><a href="planets/saturn.html">Saturn</a><a href="planets/uranus.html">Uranus</a><a href="planets/neptune.html">Neptune</a></div>
+<label>Time scale<input id="rate" type="range" min="1" max="60" value="4"></label>
+<div class="row"><button id="pause">Pause</button><output></output></div></aside></main>
+<footer><span>Orbit &amp; gravity ratios · NASA NSSDC</span><span id="visited"></span></footer>
+</body></html>

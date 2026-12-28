@@ -1,0 +1,119 @@
+// Run against the assembled static site with playwright-core and installed Chrome.
+'use strict';
+const {chromium}=require('playwright-core');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict');
+const root=path.resolve('.build/site');
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.png':'image/png'};
+const server=http.createServer((req,res)=>{
+  const name=new URL(req.url,'http://localhost').pathname;
+  const file=path.resolve(root,'.'+(name==='/'?'/index.html':name));
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){
+    res.writeHead(404);res.end();return;
+  }
+  res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
+  fs.createReadStream(file).pipe(res);
+});
+async function run(){
+  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+  const base='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
+  try{
+    const page=await browser.newPage();
+    page.setDefaultTimeout(4500);
+    const errors=[];
+    page.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
+    page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))});
+    const requests=[];
+    page.on('request',r=>requests.push([r.method(),r.url()]));
+    for(const width of [375,820,1280]){
+      await page.setViewportSize({width,height:800});
+      for(const path of ['/','/developers.html','/player.html']){
+        await page.goto(base+path);
+        if(path!=='/developers.html'){
+          const covers=page.locator('.showcase img, #examples img');
+          assert.equal(await covers.count(),fs.readdirSync(root+'/gallery').filter(file=>file.endsWith('.png')).length);
+          await covers.evaluateAll(images=>Promise.all(images.map(async image=>{
+            await image.decode();
+            const rect=image.getBoundingClientRect();
+            if(!image.naturalWidth||!rect.width||!rect.height)throw Error('Missing gallery image '+image.src);
+          })));
+        }
+        const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+        assert(overflow<=1,path+' overflow '+overflow+' at '+width);
+        if(width===1280||width===375)await page.screenshot({path:'.build/web-'+width+'-'+(path.slice(1)||'home')+'.png'});
+      }
+    }
+    await page.locator('#file').setInputFiles({name:'invalid.ia',mimeType:'application/octet-stream',buffer:Buffer.from('bad')});
+    await page.locator('#status').filter({hasText:'Cannot open'}).waitFor();
+    assert.equal(page.frames().length,1);
+    await page.locator('#file').setInputFiles('.build/pages-test.ia');
+    await page.locator('#metadata').filter({hasText:'Key fingerprint'}).waitFor();
+    await page.locator('#play').click();
+    await page.frameLocator('iframe').locator('a').click();
+    await page.frameLocator('iframe').locator('output').filter({hasText:'42'}).waitFor();
+    await page.locator('#stop').click();
+    console.log('PASS signed, nested pages with local module and temporary storage');
+    for(const [name,target] of [['night-shift','#rotate'],['koi','#swell'],['slipstream','#go'],['daybook','#post'],['unfinished','#next'],['bloom','#garden button'],['gust','#start'],['print-run','output'],['shore','#number'],['tide','video']]){
+      await page.locator('#file').setInputFiles('examples/'+name+'.ia');
+      await page.locator('#play').waitFor();
+      assert.equal(page.frames().length,1);
+      await page.locator('#play').click();
+      const f=page.frameLocator('iframe');
+      await f.locator(target).first().waitFor();
+      // The sandbox inserts markup before attaching the local scripts.
+      // Let the frame finish layout and paint before sending pointer input.
+      await f.locator('body').evaluate(()=>new Promise(done=>{
+        requestAnimationFrame(()=>requestAnimationFrame(()=>done()));
+      }));
+      assert.equal(await f.locator('body').evaluate(()=>self.origin),'null');
+      if(name==='night-shift'){
+        const before=await f.locator('#pop').textContent();
+        await f.locator('canvas').focus();
+        await page.keyboard.press('Enter');
+        assert.notEqual(await f.locator('#pop').textContent(),before);
+        await f.locator('#undo').click();
+        assert.equal(await f.locator('#pop').textContent(),before);
+      }
+      if(name==='koi'){
+        await f.locator('canvas').click();
+        await f.locator('output').filter({hasText:/[1-9]/}).waitFor();
+        await f.locator('#dusk').click();
+        assert.equal(await f.locator('#dusk').getAttribute('aria-pressed'),'true');
+      }
+      if(name==='slipstream'){
+        await f.locator('#go').click();
+        await f.locator('#bonus').filter({hasText:'+100'}).waitFor();
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('p');
+        assert.equal(await f.locator('h1').textContent(),'Paused');
+      }
+      if(name==='daybook'){
+        await f.locator('textarea').fill('Browser only');
+        await f.locator('#post').click();
+        assert.equal(await f.locator('.memo p').first().textContent(),'Browser only');
+      }
+      if(name==='unfinished'){
+        await f.locator('#next').click();
+        await f.locator('#choices button').first().click();
+        await f.locator('#response').waitFor();
+      }
+      if(name==='bloom'){
+        await f.locator(target).nth(12).click();await f.locator('#next').waitFor();
+      }
+      if(name==='gust'){await f.locator('#start').click();await f.locator('#pause:enabled').waitFor()}
+      if(name==='shore')await f.locator('img').evaluate(img=>img.decode());
+      if(name==='tide')await f.locator('video').evaluate(video=>video.play());
+      await page.locator('#expand').click();
+      await page.locator('#stop').click();assert.equal(page.frames().length,1);
+      console.log('PASS browser',name);
+    }
+    await page.goto(base+'/player.html?example=daybook');
+    await page.locator('#play').click();
+    assert.doesNotMatch(await page.frameLocator('iframe').locator('.memo p').first().textContent(),/Browser only/);
+    assert.deepEqual(errors,[]);
+    assert(requests.every(([method,url])=>method==='GET'&&(url.startsWith(base+'/')||url.startsWith('blob:')||url.startsWith('data:'))));
+    console.log('PASS browser layout, review, isolation and reset');
+  }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

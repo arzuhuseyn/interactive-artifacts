@@ -1,0 +1,11 @@
+{
+  "title": "Gravity lab",
+  "description": "Explore surface gravity at constant mass.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "main.js",
+    "style.css"
+  ]
+}

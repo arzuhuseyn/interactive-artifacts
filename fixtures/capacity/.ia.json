@@ -1,0 +1,11 @@
+{
+  "title": "Capacity desk",
+  "description": "Estimate daily transfer for uncached launches.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "files": [
+    "index.html",
+    "main.js",
+    "style.css"
+  ]
+}
