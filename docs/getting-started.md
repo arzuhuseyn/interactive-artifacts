@@ -2,6 +2,10 @@
 
 An Interactive Artifact packages a frontend in one file. Already have a website? [Package its public build or import a URL](web.md). Author ordinary HTML, CSS and JavaScript. Keep the editable folder. Give readers the resulting `.ia` file. No IA library is needed for rendering or local progress.
 
+## Open a file
+
+[Get the Mac or Windows beta](https://iafiles.com/#install). On Mac, drag the app to Applications. On Windows, run [Setup](../windows/README.md). Open an .ia file, review the requested websites and choose remembered or private playback. Try the [Web Player](../site/player.html) without installing. See [recent changes](../CHANGELOG.md).
+
 ## A counter in five minutes
 
 Get the [source repository](https://github.com/arzuhuseyn/interactive-artifacts) and run the commands below from its root. Install Rust with Cargo, Node 22.12 or newer, Make and Python 3.12. On macOS select the Xcode developer tools. To build the CLI alone, use the following commands.

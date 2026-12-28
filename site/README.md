@@ -30,3 +30,7 @@ Edit docs, spec and MCP reference Markdown in the repository. The chapter list a
 The build generates canonical URLs, Open Graph and X cards, JSON-LD, a browser manifest, robots.txt and sitemap.xml for https://iafiles.com. Each public example has its own HTML review page. The internal frame documents and external video wrapper are marked noindex. The build uses the public example manifests and never reads visitor files.
 
 The 1200 × 630 PNG cards in `site/social` are checked in. To refresh them after changing a gallery cover, run `node tools/social-cards.cjs` with playwright-core and Chrome available, then run `make test-site`. When adding an example, update the gallery lists in the site builder, player, homepage and card renderer. Redirect the corresponding legacy `/player.html?example=<name>` URL to `/<name>.html` on the host. Serve `site.webmanifest` as `application/manifest+json`.
+
+## Release documentation
+
+The [changelog](../CHANGELOG.md) renders at [Developer guide → Changelog](https://iafiles.com/developers.html#changelog). Every release requires a dated entry, updated installer and checksum links, and a passing `python3 tools/check_changelog.py`. The site build and both CI platforms enforce the version check.

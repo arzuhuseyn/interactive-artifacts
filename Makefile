@@ -19,6 +19,7 @@ check: setup
 	$(PY) tools/test.py
 
 smoke:
+	python3 tools/check_changelog.py
 	node tools/smoke.cjs
 	node tools/test_network.cjs
 	node tools/test_frame_input.cjs
@@ -69,14 +70,14 @@ player: chromium-engine
 	mkdir -p .build
 	@if test -d "$(APP)/Contents/Resources/Examples"; then mv "$(APP)" "$$(mktemp -d .build/legacy.XXXXXX)/player.bundle"; fi
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Helpers"
-	@if test -d "$(APP)/Contents/Helpers/IA Playback.app"; then mv "$(APP)/Contents/Helpers/IA Playback.app" "$$(mktemp -d .build/old-engine.XXXXXX)/engine.bundle"; fi
-	@if test -d "$(LAUNCHER)"; then mv "$(LAUNCHER)" "$$(mktemp -d .build/old-engine.XXXXXX)/launcher.bundle"; fi
+	python3 -B tools/retire_engine.py "$(APP)/Contents/Helpers/IA Playback.app"
+	python3 -B tools/retire_engine.py "$(LAUNCHER)"
 	mkdir -p "$(LAUNCHER)/Contents/MacOS" "$(LAUNCHER)/Contents/Helpers"
 	ditto ".build/IA Playback.app" "$(LAUNCHER)/Contents/Helpers/IA Playback.app"
 	cp macos/engine/Info.plist "$(LAUNCHER)/Contents/"
 	$(SWIFTC) -parse-as-library macos/engine/*.swift -o "$(LAUNCHER)/Contents/MacOS/IAEngine"
 	codesign --force --options runtime --sign - --entitlements macos/engine/Launcher.entitlements "$(LAUNCHER)"
-	@if test -d "$(CONNECTED)"; then mv "$(CONNECTED)" "$$(mktemp -d .build/old-engine.XXXXXX)/connected.bundle"; fi
+	python3 -B tools/retire_engine.py "$(CONNECTED)"
 	mkdir -p "$(CONNECTED)/Contents/MacOS" "$(CONNECTED)/Contents/Helpers"
 	ditto ".build/IA Playback.app" "$(CONNECTED)/Contents/Helpers/IA Playback.app"
 	sed 's/local.ia.player.launcher/local.ia.player.connected/g' macos/engine/Info.plist > "$(CONNECTED)/Contents/Info.plist"
@@ -141,7 +142,7 @@ IMPORT_TEST = .build/IAImportTest.app
 import-test-app: player
 	mkdir -p "$(IMPORT_TEST)/Contents/MacOS" "$(IMPORT_TEST)/Contents/Helpers" "$(IMPORT_TEST)/Contents/Resources"
 	sed 's/IA Player/IAImportTest/g;s/local.ia.iaplayer/local.ia.importtest/g' macos/Info.plist > "$(IMPORT_TEST)/Contents/Info.plist"
-	@if test -d "$(IMPORT_TEST)/Contents/Helpers/IA Playback.app"; then mv "$(IMPORT_TEST)/Contents/Helpers/IA Playback.app" "$$(mktemp -d .build/old-engine.XXXXXX)/engine.bundle"; fi
+	python3 -B tools/retire_engine.py "$(IMPORT_TEST)/Contents/Helpers/IA Playback.app"
 	ditto "$(CONNECTED)" "$(IMPORT_TEST)/Contents/XPCServices/local.ia.player.connected.xpc"
 	ditto "$(LAUNCHER)" "$(IMPORT_TEST)/Contents/XPCServices/local.ia.player.launcher.xpc"
 	ditto "$(VIDEO)" "$(IMPORT_TEST)/Contents/Helpers/IA Video.app"
@@ -211,6 +212,7 @@ install: finder-app
 WASM_TOOLCHAIN ?= 1.95.0
 .PHONY: site test-site candidate
 site: setup
+	python3 tools/check_changelog.py
 	$(RELEASE_ENV) RUSTC="$$(rustup which --toolchain $(WASM_TOOLCHAIN) rustc)" rustup run $(WASM_TOOLCHAIN) cargo build --locked --release -p ia-web-reader --target wasm32-unknown-unknown
 	$(PY) tools/site.py
 
@@ -225,6 +227,7 @@ test-site: site cli
 
 .PHONY: beta-app beta-dmg
 beta-app:
+	python3 tools/check_changelog.py
 	test "$$(uname -m)" = arm64
 	MACOSX_DEPLOYMENT_TARGET=15.0 $(MAKE) RUST_PROFILE=release finder-app
 

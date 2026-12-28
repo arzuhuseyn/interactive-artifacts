@@ -6,6 +6,8 @@
 
 ## Play a file
 
+[Download Mac or Windows installers](../README.md#start-here) · [Windows setup](../windows/README.md) · [Changelog](../CHANGELOG.md) · [Mac backup and recovery](state.md#backup-and-recovery-on-mac)
+
 | [macOS Player](chromium.md) | [Web Player](browser.md) |
 | --- | --- |
 | ![Open File and Open Folder on the IA Player home screen](images/player-home.png) | ![Drop a file or choose an example in Web Player](images/web-player.png) |
@@ -25,5 +27,5 @@ Only run code you trust. See [security boundaries](../SECURITY.md), [permissions
 
 - [Visual language](design.md) shows the logo, palette and desktop navigation.
 - [Runtime details](chromium.md) and [Web Player compatibility](browser.md) explain the two playback environments.
-- [Format 0.3](../spec/format.md) and the [manifest schema](../spec/manifest.schema.json) define the archive contract.
+- [Format 0.4](../spec/format.md) and the [manifest schema](../spec/manifest.schema.json) define the archive contract.
 - [Contributing](../CONTRIBUTING.md) and [release checks](../release/README.md) cover development and distribution.

@@ -10,7 +10,7 @@
 </head>
 <body id="home">
 <header><a class="brand" href="#home"><img src="mark.png" width="48" height="48" alt="">Interactive Artifacts</a>
-<nav aria-label="Main"><a href="https://github.com/arzuhuseyn/interactive-artifacts">GitHub</a><a href="developers.html">Developers</a><a href="#install">Download for Mac</a><a class="primary" href="player.html">Web Player ↗</a></nav></header>
+<nav aria-label="Main"><a href="https://github.com/arzuhuseyn/interactive-artifacts">GitHub</a><a href="developers.html">Developers</a><a href="#install">Downloads</a><a class="primary" href="player.html">Web Player ↗</a></nav></header>
 <main>
 <div class="hero">
 <div class="intro"><small>Developer preview &nbsp; / &nbsp; Format 0.4</small>
@@ -34,12 +34,18 @@
 <div class="guide">
 <aside><small>GUIDES</small><a href="#install">01 &nbsp; IA Player</a><a href="#author">02 &nbsp; Make a file</a><a href="#agents">03 &nbsp; Connect an agent</a><a href="#format">04 &nbsp; File reference</a><a href="#trust">05 &nbsp; Trust and limits</a></aside>
 <div>
-<section id="install"><small>01 / macOS</small><h2>Open your first artifact</h2>
-<p><strong>IA Player 0.4.0 Beta 1</strong> · Apple Silicon · macOS 15 or later</p>
+<section id="install"><small>01 / Desktop</small><h2>Open your first artifact</h2>
+<p><strong>IA Player 0.4.0 Beta 2</strong> · <a href="developers.html#changelog">What’s new</a></p>
+<h3>Mac · Apple Silicon · macOS 15 or later</h3>
 <p>This beta is signed ad hoc and hasn’t been notarized by Apple. macOS may block it on first launch. Only proceed if you trust the download. See <a href="https://support.apple.com/en-us/102445">Apple’s guide to opening apps safely</a> or use the <a href="player.html">Web Player</a>.</p>
-<p><a class="primary" href="https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.1/IA-Player-0.4.0-beta.1-macOS-arm64.dmg">Download Mac beta ↓</a> &nbsp; <a href="https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.1/IA-Player-0.4.0-beta.1-macOS-arm64.dmg.sha256">SHA-256</a></p>
+<p><a class="primary" href="https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-macOS-arm64.dmg">Download Mac beta ↓</a> &nbsp; <a href="https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-macOS-arm64.dmg.sha256">SHA-256</a></p>
 <p>Quit any earlier copy. Open the DMG, drag IA Player to Applications, then eject the disk. Launch IA Player from Applications and drop in an .ia file. Updates are manual.</p>
-<details><summary>Build from source</summary>
+<p>On Mac, use Access → Backup and recovery to save an encrypted copy of localStorage. <a href="developers.html#state">What’s included</a></p>
+<h3>Windows · x64</h3>
+<p>Windows Setup is unsigned. Windows may warn or block installation. Only install downloads you trust.</p>
+<p><a class="primary" href="https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-Windows-x64-Setup.exe">Download Windows beta ↓</a> &nbsp; <a href="https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-Windows-x64-Setup.exe.sha256">SHA-256</a></p>
+<p>Run the EXE, then open IA Player from Start or use Open with on an .ia file. Website grants last one session. Backup and recovery is currently Mac-only. <a href="developers.html#windows">Windows guide</a></p>
+<details><summary>Build from source on Mac</summary>
 <p>Start in the <a href="https://github.com/arzuhuseyn/interactive-artifacts">source checkout</a> on a Mac with Xcode selected, Rust and Cargo, Make, Python 3, Node 22.12+ and npm. This development build is signed locally. Quit an earlier copy of IA Player before updating.</p>
 <pre><code>git clone https://github.com/arzuhuseyn/interactive-artifacts.git
 cd interactive-artifacts

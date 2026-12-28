@@ -35,9 +35,20 @@ Package HTML, CSS, JavaScript and media into a single portable <code>.ia</code> 
 
 ## Start here
 
-[Download IA Player 0.4.0 Beta 1 for Mac](https://iafiles.com/#install) · Apple Silicon, macOS 15+. This ad hoc signed beta is unnotarized. macOS may block first launch.
+### IA Player 0.4.0 Beta 2
 
-### Build from source
+| Download | Requirements | Signing |
+| --- | --- | --- |
+| [Mac DMG](https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-macOS-arm64.dmg) · [SHA-256](https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-macOS-arm64.dmg.sha256) | Apple Silicon, macOS 15+ | Ad hoc signed, unnotarized |
+| [Windows Setup EXE](https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-Windows-x64-Setup.exe) · [SHA-256](https://github.com/arzuhuseyn/interactive-artifacts/releases/download/v0.4.0-beta.2/IA-Player-0.4.0-beta.2-Windows-x64-Setup.exe.sha256) | Windows x64 | Unsigned |
+
+Your OS may warn or block these builds. Only install downloads you trust. Quit the old version, then drag the Mac app to Applications or run Windows Setup. Updates are manual.
+
+[Changelog](CHANGELOG.md) · [Windows installation](windows/README.md) · [Mac backup and recovery](docs/state.md#backup-and-recovery-on-mac) · [Permissions](docs/permissions.md)
+
+On Mac, choose **Access → Backup and recovery** for password-protected localStorage exports. Windows supports remembered and private playback with session-only website grants.
+
+### Build from source on Mac
 
 Use a Mac with Xcode selected, Rust and Cargo, Make, Python 3, Node 22.12+ and npm. Quit any previous copy before installing. The first build downloads the locked dependencies and Electron runtime. The installer backs up the previous local build under .build.
 
@@ -158,7 +169,7 @@ A valid result establishes structural consistency. It cannot authenticate the cr
 
 ## Run locally
 
-Use Rust, Cargo, Make, uv, Python 3.12 and Node.js. The Player needs macOS with Xcode selected and a desktop login. From this directory run
+Use Rust, Cargo, Make, uv, Python 3.12 and Node.js. The Mac Player needs macOS with Xcode selected and a desktop login. From this directory run
 
 ```sh
 make test

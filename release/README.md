@@ -26,7 +26,7 @@ Review third-party notices, application identifiers, entitlements, hardened runt
 
 ## Milestone 18 · beta qualification
 
-IA 0.3 is frozen for this beta. Compatibility fixes must preserve the existing 0.1 and 0.2 contracts. New required fields or changed container limits require another specification version. IA 0.4 introduces the web profile. Player 0.4.0 build 9 and the Finder extension use matching versions. The initial local target is Apple Silicon. Keep Windows in developer preview.
+IA 0.3 is frozen for this beta. Compatibility fixes must preserve the existing 0.1 and 0.2 contracts. New required fields or changed container limits require another specification version. IA 0.4 introduces the web profile. Player 0.4.0 build 9 and the Finder extension use matching versions. The initial local target is Apple Silicon. Windows x64 is an unsigned per-user beta. See [Windows installation](../windows/README.md).
 
 Run on the intended Mac from the project root. Use the site toolchain in [the website build guide](../site/README.md).
 
@@ -54,6 +54,14 @@ node release/test.mjs .build/releases/IA-Player-macOS-*-local.zip
 ```
 
 The candidate target builds optimized Rust helpers and a Finder app. It checks matching versions, signatures, expected local sandbox entitlements and notices. It creates a read-only compressed DMG, verifies the image, mounts it privately and verifies two copies in a temporary directory. The Applications link is for drag installation. The script never writes to Applications. Metadata explicitly marks the result as local and ineligible for publication. The staged launch test creates fresh foreground instances and closes only its own instances.
+
+### Mandatory version checks
+
+Every release and prerelease requires a dated [changelog entry](../CHANGELOG.md) with concrete changes, in descending date order. Set [VERSION](VERSION) before building. Run `python3 tools/check_changelog.py` from the repository root with all tags fetched. CI runs this check on both platforms and rejects a version tag that differs from VERSION. Update installer metadata, the README, the Windows guide and website links in the same commit.
+
+### Windows beta
+
+Use the Windows workflow artifact from a passing job on the release commit. It contains the per-user Setup EXE. The job checks startup and sandboxed playback, installation, Open With, Start menu registration and removal. Publish the EXE with a SHA-256 sidecar and disclose that the binary is unsigned. Preserve the earlier release and check both downloads after publishing.
 
 ### Manual Mac beta
 

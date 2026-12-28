@@ -18,6 +18,7 @@ build=root/'.build'
 build.mkdir(exist_ok=True)
 pages={
     'docs/getting-started.md':('start','Quickstart'),
+    'CHANGELOG.md':('changelog','Changelog'),
     'docs/web.md':('web','Package a website'),
     'docs/browser.md':('browser','Web Player'),
     'docs/publishing.md':('author','Covers and signing'),
@@ -28,7 +29,7 @@ pages={
     'spec/format.md':('format','Format and errors'),
     'spec/isolated-html-v1.md':('isolated','Isolated HTML'),
     'docs/chromium.md':('desktop','Desktop runtime'),
-    'windows/README.md':('windows','Windows preview'),
+    'windows/README.md':('windows','Windows setup'),
     'SECURITY.md':('security','Security'),
     'docs/privacy.md':('privacy','Privacy and reporting')
 }
