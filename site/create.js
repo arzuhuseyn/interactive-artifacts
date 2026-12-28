@@ -2,6 +2,31 @@ import {packHTML} from './pack.js';
 
 const byId=id=>document.getElementById(id);
 const idea=byId('idea'), promptText=byId('prompt-text');
+function clearCopy(){
+  promptText.hidden=true;
+  byId('copy-status').textContent='';
+}
+idea.oninput=clearCopy;
+const examples=[...document.querySelectorAll('[data-idea]')];
+const restore=byId('restore-idea');
+let draft='';
+restore.onclick=()=>{
+  clearCopy();
+  idea.value=draft;
+  restore.hidden=true;
+  idea.focus();
+};
+for (const example of examples){
+  example.onclick=()=>{
+    clearCopy();
+    if (idea.value.trim() && !examples.some(item=>item.dataset.idea===idea.value)){
+      draft=idea.value;
+      restore.hidden=false;
+    }
+    idea.value=example.dataset.idea;
+    idea.focus();
+  };
+}
 byId('copy-idea').onclick=async()=>{
   const request=idea.value.trim()||idea.placeholder;
   const prompt=`Build this interactive artifact: ${request}

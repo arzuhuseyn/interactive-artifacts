@@ -4,7 +4,7 @@ Every Player release, including a beta, has a dated entry here. Player releases 
 
 **Unreleased · Authoring**
 
-- Generate a self-contained prompt for an AI agent or package a single HTML page as a verified .ia file in the browser. The standalone IA Creator also works offline.
+- Generate a self-contained prompt for an AI agent or package a single HTML page as a verified .ia file in the browser. Choose an example prompt or write your own, and restore your draft after trying an example. The standalone IA Creator also works offline.
 
 ## 0.4.0-beta.2 — 2026-12-28
 

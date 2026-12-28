@@ -86,26 +86,33 @@ open edition.ia</code></pre>
 <label>Prints each <input id="copies" type="range" min="1" max="50" value="10"><span>10</span></label>
 </article></details>
 <details><summary>See the Print run data</summary><pre><code id="values"></code></pre></details></section>
-<section id="agents"><small>03 / CREATE WITH AI</small><h2>Start with an idea</h2>
-<p>Describe the experience you want. Copy the prompt into your AI chat and ask for the finished <strong>.ia</strong> file. No development setup required.</p>
-<div class="composer">
-<label for="idea">What should it do?</label>
+<section id="agents"><small>03 / CREATE WITH AI</small><h2>Build with AI</h2>
+<p>Describe your idea, then paste the prompt into your AI chat. Your agent gets everything it needs to make a downloadable <strong>.ia</strong> file.</p>
+<div class="composer prompt-box">
+<label for="idea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3Q10 12 1 13Q10 14 10 23Q11 14 20 13Q11 12 10 3Z" fill="#78f8d4"/><path d="M19 1v7m-3.5-3.5h7"/></svg>What would you like to make?</label>
 <textarea id="idea" rows="3" maxlength="4000" placeholder="A weekly meal planner with editable meals and a grocery list that updates as I type."></textarea>
-<div class="composer-actions"><button class="primary" id="copy-idea" type="button">Copy prompt <span aria-hidden="true">↗</span></button>
-<a href="llms.txt">Agent instructions</a></div>
+<div class="ideas" role="group" aria-label="Example ideas">
+<button type="button" data-idea="A monthly budget dashboard with editable expenses, a savings goal and a live spending chart.">Budget</button>
+<button type="button" data-idea="An interactive solar system where I can change the speed of time and select planets to explore them.">Solar system</button>
+<button type="button" data-idea="A Spanish vocabulary quiz with flip cards, hints and a score at the end.">Quiz</button>
+<button type="button" id="restore-idea" hidden>Restore my idea</button>
+</div>
+<div class="composer-actions">
+<a href="llms.txt">Agent instructions ↗</a>
+<button class="primary" id="copy-idea" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2h1"/></svg>Copy prompt</button></div>
 <p id="copy-status" role="status"></p>
 <textarea hidden id="prompt-text" readonly rows="6" aria-label="Prompt to copy"></textarea>
 </div>
-<details id="package-html"><summary>Got HTML instead? Turn it into an .ia file</summary>
-<p>Paste a complete HTML page with its CSS and JavaScript included, or select an HTML file. The page stays in this browser. Packaging checks the file format without running your code.</p>
+<details id="package-html"><summary>Turn HTML into an .ia file</summary>
+<p>Got HTML from your chat? Paste or choose a single page with its CSS and JavaScript included. Your browser checks the package locally without running the code.</p>
 <div class="composer">
 <label for="artifact-title">Artifact title</label>
 <input id="artifact-title" maxlength="100" placeholder="Meal planner" autocomplete="off">
 <label for="html-source">HTML source</label>
 <textarea id="html-source" rows="6" placeholder="&lt;!doctype html&gt;…" spellcheck="false" autocomplete="off"></textarea>
-<label class="file-label">Or choose HTML <input type="file" id="html-file" accept=".htm,.html,text/html"></label>
-<div class="composer-actions"><button class="primary" type="button" id="make-file">Create .ia file</button>
-<a href="player.html">Open Web Player ↗</a></div>
+<label class="file-label">Or select a file <input type="file" id="html-file" accept=".htm,.html,text/html"></label>
+<div class="composer-actions"><a href="player.html">Web Player ↗</a>
+<button class="primary" type="button" id="make-file">Create .ia file</button></div>
 <p id="pack-status" role="status"></p>
 <a id="download-ia" hidden>Download</a>
 </div></details>

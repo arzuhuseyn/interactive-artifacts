@@ -54,6 +54,18 @@ async function run(){
       creator.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))});
       await creator.goto((offline?require('node:url').pathToFileURL(path.resolve('.build/IA-Creator.html')).href:base+'/')+'#package-html');
       await creator.fill('#idea','Make a café menu');
+      for(const width of [320,375,820,1280]){
+        await creator.setViewportSize({width,height:800});
+        assert(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        assert(await creator.locator('label[for=idea]').evaluate(label=>
+          getComputedStyle(label).color==='rgb(25, 25, 25)' && label.offsetHeight<50));
+      }
+      await creator.setViewportSize({width:375,height:800});
+      await creator.getByRole('button',{name:'Solar system'}).click();
+      assert.match(await creator.inputValue('#idea'),/solar system/);
+      await creator.getByRole('button',{name:'Quiz',exact:true}).click();
+      await creator.click('#restore-idea');
+      assert.equal(await creator.inputValue('#idea'),'Make a café menu');
       await creator.click('#copy-idea');
       const prompt=await creator.evaluate(()=>window.promptCopy||document.querySelector('#prompt-text').value);
       assert(prompt.includes('café menu')&&prompt.includes('manifest.json')&&prompt.includes('SHA-256'));
