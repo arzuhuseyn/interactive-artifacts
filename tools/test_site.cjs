@@ -8,7 +8,7 @@ const html = readFileSync("site/index.html", "utf8");
 const hero = html.split('<div class="showcase">')[0];
 assert.match(hero, /<iframe [^>]*sandbox="allow-scripts" src="afterimage.html">/);
 assert.match(hero, /href="gallery\/unfinished\.ia" download/);
-assert.match(hero, /href="player\.html\?example=unfinished"/);
+assert.match(hero, /href="unfinished\.html"/);
 const fields = [...html.matchAll(/<input [^>]+min="(\d+)" max="(\d+)" value="(\d+)"/g)];
 assert.equal(fields.length, 2);
 const inputs = fields.map(([, min, max, initial], index) => {

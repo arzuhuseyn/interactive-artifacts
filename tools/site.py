@@ -11,6 +11,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from markdown_it import MarkdownIt
 from notices import collect
+import site_metadata
 
 root=Path(__file__).resolve().parents[1]
 build=root/'.build'
@@ -112,7 +113,8 @@ def assemble(out):
 <meta http-equiv="Content-Security-Policy" content="{policy}"><meta name="referrer" content="no-referrer">
 <title>Artifact sandbox</title></head><body><script>{script}</script></body></html>''')
     (out/'gallery').mkdir()
-    for name in ('gust','bloom','unfinished','daybook','night-shift','koi','slipstream'):
+    examples=('gust','bloom','unfinished','daybook','night-shift','koi','slipstream')
+    for name in examples:
         shutil.copyfile(root/'examples'/(name+'.ia'),out/'gallery'/(name+'.ia'))
         preview = root/'examples'/name/'ia-preview.png'
         screenshot = root/'site/gallery'/(name+'.png')
@@ -120,11 +122,12 @@ def assemble(out):
             raise ValueError(f'Update site/gallery/{name}.png from examples/{name}/ia-preview.png')
         shutil.copyfile(screenshot,out/'gallery'/screenshot.name)
     docs(out)
+    site_metadata.publish(out, examples)
     (out/'RUST-NOTICES.txt').write_text(collect('wasm32-unknown-unknown',['ia-web-reader']))
     for file in out.glob('*.html'):
         for link in re.findall(r'(?:href|src)="([^"]+)"',file.read_text()):
             url=urlsplit(link)
-            if not url.scheme and url.path and not (out/url.path).exists():raise ValueError((file,link))
+            if not url.scheme and url.path and not (out/url.path.lstrip('/')).exists():raise ValueError((file,link))
     for file in ['LICENSE','THIRD_PARTY_NOTICES.md']:
         shutil.copyfile(root/file,out/file)
 

@@ -108,6 +108,12 @@ async function run(){
       await page.locator('#stop').click();assert.equal(page.frames().length,1);
       console.log('PASS browser',name);
     }
+    for(const file of fs.readdirSync(root+'/gallery').filter(name=>name.endsWith('.ia'))){
+      await page.goto(base+'/'+path.basename(file,'.ia')+'.html');
+      await page.locator('#play').waitFor();
+      assert((await page.title()).startsWith(await page.locator('#title').innerText()));
+      assert.equal(page.frames().length,1);
+    }
     await page.goto(base+'/player.html?example=daybook');
     await page.locator('#play').click();
     assert.doesNotMatch(await page.frameLocator('iframe').locator('.memo p').first().textContent(),/Browser only/);

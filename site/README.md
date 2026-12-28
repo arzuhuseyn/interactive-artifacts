@@ -24,3 +24,9 @@ NODE_PATH="$PWD/.build/web-test/node_modules" node tools/test_browser.cjs
 ```
 
 Edit docs, spec and MCP reference Markdown in the repository. The chapter list and public file allowlist live in tools/site.py. Use make test-site before shipping. Keep the Mac download link disabled until the final notarized artifact and its checksum have been tested.
+
+## Search and link previews
+
+The build generates canonical URLs, Open Graph and X cards, JSON-LD, a browser manifest, robots.txt and sitemap.xml for https://iafiles.com. Each public example has its own HTML review page. Only the two internal frame documents are marked noindex. The build uses the public example manifests and never reads visitor files.
+
+The 1200 × 630 PNG cards in `site/social` are checked in. To refresh them after changing a gallery cover, run `node tools/social-cards.cjs` with playwright-core and Chrome available, then run `make test-site`. When adding an example, update the gallery lists in the site builder, player, homepage and card renderer. Redirect the corresponding legacy `/player.html?example=<name>` URL to `/<name>.html` on the host. Serve `site.webmanifest` as `application/manifest+json`.

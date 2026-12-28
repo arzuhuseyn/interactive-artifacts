@@ -189,6 +189,7 @@ docs: site
 	python3 -m http.server --bind 127.0.0.1 --directory .build/site 8080
 
 test-site: site cli
+	$(PY) tools/test_site_metadata.py
 	node tools/test_site.cjs
 	node tools/test_web_reader.cjs
 	$(PY) tools/test_web_projects.py

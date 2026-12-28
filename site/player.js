@@ -89,11 +89,11 @@ for(const event of ['dragenter','dragover','dragleave','drop'])window.addEventLi
 });
 for(const [id,title] of Object.entries(gallery)){
   const card=node('div',''),link=node('a',title+' ↗'),img=node('img',''),save=node('a','Download .ia ↓');
-  img.src='gallery/'+id+'.png';img.alt='';link.href='?example='+id;link.prepend(img);
+  img.src='gallery/'+id+'.png';img.alt='';link.href=id+'.html';link.prepend(img);
   save.className='save';save.href='gallery/'+id+'.ia';save.download=id+'.ia';
   card.append(link,save);$('#examples').append(card);
 }
-const example=new URLSearchParams(location.search).get('example');
+const example=document.body.dataset.example || new URLSearchParams(location.search).get('example');
 if(Object.hasOwn(gallery,example))inspect(fetch('gallery/'+example+'.ia').then(r=>{
   if(!r.ok||Number(r.headers.get('Content-Length'))>max)throw Error();
   return r.blob();
