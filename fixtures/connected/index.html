@@ -1,21 +1,97 @@
 <!doctype html>
-<meta charset="UTF-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connection check</title>
-<style>body{background:#121923;color:white;font:18px system-ui;margin:48px}img{width:72px}</style>
-<h1>Connection check</h1>
-<p>Choose whether to load the IA logo. This page works offline, too.</p>
-<img alt="IA" src="https://iafiles.com/mark.png" onload="document.body.style.background='#14cc44'" onerror="document.body.style.background='#c62935'">
-<button style="position:absolute;left:8px;top:8px;width:210px;height:40px" onclick="probe()">Test other destinations</button>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--signal:#c62935;--rim:#ff9082;background:#101416;color:#f5f6ef;font:16px/1.5 system-ui,sans-serif}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at center,#1b2529,transparent 70%)}
+body.online{--signal:#14cc44;--rim:#74ebb0}
+header,footer{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:12px clamp(14px,4vw,48px)}
+header{top:0;padding-left:14px}
+button{color:#111814;background:#e3f7de;font:600 14px system-ui;border:none;border-radius:22px;padding:12px 20px;cursor:pointer}
+button:hover{background:#fff}button:disabled{opacity:.6;cursor:default}
+small,footer,ol{font:12px/1.6 ui-monospace,monospace;color:#a5b5b7}
+small{letter-spacing:.13em;text-transform:uppercase}
+main{position:absolute;inset:50% auto auto 50%;width:min(92vw,640px);text-align:center}
+.intro{position:absolute;bottom:clamp(72px,14vh,130px);width:100%}
+h1{font-size:clamp(30px,min(7.5vw,7.5vh),62px);line-height:1.04;letter-spacing:-.055em;font-weight:550;margin:12px 0}
+p{margin:0 auto;color:#c1cccd;max-width:470px;font-size:clamp(13px,2vh,17px)}
+main,.lamp{transform:translate(-50%,-50%)}
+.lamp{position:absolute;left:50%;width:clamp(52px,10vh,84px);aspect-ratio:1;border:2px solid var(--rim);border-radius:100%;background:var(--signal);box-shadow:0 0 0 10px #ffffff08,0 0 0 24px #ffffff05,0 0 72px color-mix(in srgb,var(--signal) 28%,transparent)}
+.result{position:absolute;top:clamp(70px,13vh,112px);width:100%}
+strong{font-size:clamp(20px,3.8vh,32px);letter-spacing:-.03em;color:var(--rim)}
+footer{bottom:0;border-top:1px solid #ffffff15;min-height:60px}
+img{width:32px;height:32px;opacity:0;vertical-align:middle}
+.online img{opacity:1}
+ol{list-style:none;padding:0;display:flex;justify-content:center;gap:12px 24px;flex-wrap:wrap}
+li{white-space:nowrap}li span{color:#ecf2ee}
+@media(max-height:620px){
+ footer{border:0;min-height:0;padding:6px 12px}
+ .intro{bottom:50px}.lamp{width:36px;box-shadow:0 0 0 8px #ffffff0a}
+ .result{top:42px}h1{margin:4px 0}.intro small,header small{display:none}
+}
+@media(max-height:470px){footer,.intro p{display:none}ol{margin:5px 0;gap:4px 10px}}
+</style>
+</head>
+<body>
+<header><button onclick="probe(this)">Test other destinations</button><small>IA &nbsp; / &nbsp; 0.4</small></header>
+<main>
+<section class="intro"><small>Website permissions</small><h1>Connection check</h1>
+<p>This page asks to load a single image from iafiles.com.</p></section>
+<div class="lamp"></div>
+<section class="result" aria-live="polite">
+<strong id="status">Waiting for the image</strong>
+<p id="detail">You can deny the request and keep using this page.</p>
+<ol id="results" hidden></ol>
+</section>
+</main>
+<footer><span>iafiles.com / mark.png</span><img alt="" width="32" height="32"></footer>
 <script>
-function probe(){
+const logo=document.querySelector('img');
+function result(ok){
+  document.body.classList.toggle('online',ok);
+  document.querySelector('#status').textContent=ok?'Image received':'Image unavailable';
+  document.querySelector('#detail').textContent=ok?'The IA logo loaded. Other sites still need permission.':'Offline, denied or unreachable. Review website access to try again.';
+}
+logo.onload=()=>result(true);
+logo.onerror=()=>result(false);
+logo.src='https://iafiles.com/mark.png';
+function probe(button){
+  button.disabled=true;
+  const list=document.querySelector('#results');
+  list.hidden=false;
+  list.replaceChildren();
+  function task(name){
+    const row=document.createElement('li'),state=document.createElement('span');
+    state.textContent='Pending';
+    row.append(name+' ',state);list.append(row);
+    return value=>state.textContent=value;
+  }
+  const frameStatus=task('Frame');
   const frame=document.createElement('iframe');
-  frame.title='Embedded page';
+  frame.title='Embedding policy check';
+  frame.hidden=true;
   frame.src='https://iafiles.com/robots.txt';
-  frame.onload=()=>{
-    document.body.style.background='#1444cc';
-    const socket=new WebSocket('wss://updates.example.org');
-    socket.onerror=()=>fetch('https://api.example.org').catch(()=>{});
+  frame.onload=async()=>{
+    frame.remove();
+    // Cross-origin frame load events also fire for blocked pages.
+    frameStatus('Checked');
+    const ws=task('Socket');
+    try{
+      const socket=new WebSocket('wss://updates.example.org');
+      await new Promise(resolve=>{
+        socket.onopen=()=>{ws('Open');socket.close();resolve()};
+        socket.onerror=()=>{ws('Unavailable');resolve()};
+      });
+    }catch{ws('Unavailable')}
+    const api=task('API');
+    try{api((await fetch('https://api.example.org')).ok?'OK':'Unavailable')}catch{api('Unavailable')}
+    button.disabled=false;
   };
   document.body.append(frame);
 }
 </script>
+</body></html>
